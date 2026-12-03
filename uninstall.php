@@ -22,6 +22,7 @@ $tables = [
 	'klxm_restricted_file_share',
 	'klxm_restricted_file_share_request',
 	'klxm_restricted_file_share_download',
+	'klxm_restricted_file_share_survey',
 	'klxm_restricted_file_share_zip_job',
 	'klxm_restricted_user',
 	'klxm_restricted_role',

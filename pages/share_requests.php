@@ -45,7 +45,7 @@ $shareIdFilter = rex_request('share_id', 'int', 0);
 $fromDate = trim(rex_request('from_date', 'string', ''));
 $toDate = trim(rex_request('to_date', 'string', ''));
 
-if (in_array($func, ['export_csv', 'export_requests_csv', 'export_pdf'], true) && !$csrf->isValid()) {
+if (in_array($func, ['export_csv', 'export_requests_csv', 'export_pdf', 'export_survey_csv'], true) && !$csrf->isValid()) {
     echo rex_view::error('Sicherheits-Token ungültig.');
     $func = '';
 }
@@ -122,6 +122,14 @@ if ($toSql !== null) {
     $downloadParams[] = $toSql;
 }
 $downloadWhereSql = $downloadWhere === [] ? '' : (' WHERE ' . implode(' AND ', $downloadWhere));
+
+if ($func === 'export_survey_csv' && $shareIdFilter > 0) {
+    \rex_response::cleanOutputBuffers();
+    header('Content-Type: text/csv; charset=utf-8');
+    header('Content-Disposition: attachment; filename="statistik-angaben-freigabe-' . $shareIdFilter . '.csv"');
+    echo Media\ShareStatistics::surveyCsv($shareIdFilter, $fromDate, $toDate);
+    exit;
+}
 
 if ($func === 'export_csv') {
     $downloadRows = rex_sql::factory()->getArray(
@@ -429,6 +437,19 @@ echo '<div class="form-group" style="margin-right:8px;"><label for="to_date" sty
 echo '<button type="submit" class="btn btn-primary" style="margin-right:8px;">Anzeigen</button>';
 echo '</form>';
 echo '<p class="help-block" style="margin-top:0;">Hinweis: Der PDF-Bericht wird immer für die aktuell ausgewählte Freigabe erstellt.</p>';
+
+// Auswertung der gewählten Freigabe: Downloads, einzeln/ZIP, Verlauf, Länder, Statistik-Angaben
+if ($shareIdFilter > 0) {
+    echo Media\ShareStatistics::render($shareIdFilter, $fromDate, $toDate);
+    $surveyCsvUrl = rex_url::backendController(array_merge([
+        'page' => 'klxm_restricted/share_requests',
+        'func' => 'export_survey_csv',
+        'share_id' => $shareIdFilter,
+        'from_date' => $fromDate,
+        'to_date' => $toDate,
+    ], $csrf->getUrlParams()));
+    echo '<p><a class="btn btn-default" href="' . $surveyCsvUrl . '"><i class="rex-icon fa-download" aria-hidden="true"></i> CSV Statistik-Angaben</a></p>';
+}
 
 if (!$hasEcharts && $shareIdFilter <= 0) {
     echo rex_view::info('Bitte zuerst eine Freigabe auswählen. Ohne ECharts wird die Detailstatistik erst nach Auswahl angezeigt.');

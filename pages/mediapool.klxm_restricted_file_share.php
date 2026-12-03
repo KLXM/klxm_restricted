@@ -189,6 +189,9 @@ $defaultFormData = [
     'legal_privacy' => '',
     'legal_terms' => '',
     'legal_terms_required' => false,
+    'survey_enabled' => false,
+    'survey_intro' => '',
+    'survey_questions' => '',
 ];
 
 // Aus mediaplace (Mehrfachauswahl oder Detailansicht): files=a.pdf,b.jpg → neue Freigabe mit diesen Dateien.
@@ -249,6 +252,9 @@ if (is_array($editShare)) {
     $defaultFormData['legal_privacy'] = (string) ($editShare['legal_privacy'] ?? '');
     $defaultFormData['legal_terms'] = (string) ($editShare['legal_terms'] ?? '');
     $defaultFormData['legal_terms_required'] = (int) ($editShare['legal_terms_required'] ?? 0) === 1;
+    $defaultFormData['survey_enabled'] = (int) ($editShare['survey_enabled'] ?? 0) === 1;
+    $defaultFormData['survey_intro'] = (string) ($editShare['survey_intro'] ?? '');
+    $defaultFormData['survey_questions'] = (string) ($editShare['survey_questions'] ?? '');
 
     $groupedFiles = $decodeGroupedFiles((string) ($editShare['grouped_files'] ?? ''));
     if ($sourceMode === 'manual') {
@@ -327,6 +333,9 @@ if (rex_request('create_file_share', 'int', 0) === 1) {
         $categorizedGroupManualFiles = rex_request('categorized_group_manual_files', 'array', []);
         $categorizedGroupManualMedialists = rex_request('categorized_group_manual_medialist', 'array', []);
         // Rechtliches: Adresse hat Vorrang vor der gewählten Seite
+        $surveyEnabled = rex_request('survey_enabled', 'int', 0) === 1;
+        $surveyIntro = rex_request('survey_intro', 'string', '');
+        $surveyQuestions = rex_request('survey_questions', 'string', '');
         $legal = ['terms_required' => rex_request('legal_terms_required', 'int', 0) === 1];
         foreach (['imprint', 'privacy', 'terms'] as $legalKey) {
             $legalUrl = trim(rex_request('legal_' . $legalKey . '_url', 'string', ''));
@@ -385,14 +394,17 @@ if (rex_request('create_file_share', 'int', 0) === 1) {
             echo rex_view::error('Bitte eine gültige REDAXO-Seite für die Ausgabe wählen.');
         } elseif ($sourceMode !== 'category' && $sourceMode !== 'manual' && $sourceMode !== 'categorized') {
             echo rex_view::error('Ungueltiger Quellenmodus.');
-        } elseif ($mediaCategoryId <= 0) {
-            echo rex_view::error('Bitte eine Medienpool-Kategorie waehlen.');
+        } elseif ($mediaCategoryId <= 0 && $sourceMode !== 'categorized') {
+            echo rex_view::error('Bitte eine Medienkategorie wählen.');
         } else {
-            $availableRows = BoardShareService::getMediaForCategory($mediaCategoryId);
+            $availableRows = $mediaCategoryId > 0 ? BoardShareService::getMediaForCategory($mediaCategoryId) : [];
             $allowedFiles = [];
             foreach ($availableRows as $row) {
                 $allowedFiles[] = $row['filename'];
             }
+            // Rubriken frei zusammenstellen: Dateien aus beliebigen Kategorien (vorher nur aus der oben gewählten –
+            // alle anderen gingen beim Speichern verloren)
+            $isAllowedCategorizedFile = static fn (string $filename): bool => basename($filename) === $filename && \rex_media::get($filename) !== null;
 
             $validManualFiles = [];
             foreach ($manualFiles as $filename) {
@@ -448,7 +460,7 @@ if (rex_request('create_file_share', 'int', 0) === 1) {
                             if (!is_string($item) || $item === '') {
                                 continue;
                             }
-                            if (in_array($item, $allowedFiles, true)) {
+                            if ($isAllowedCategorizedFile($item)) {
                                 $manualList[] = $item;
                             }
                         }
@@ -463,7 +475,7 @@ if (rex_request('create_file_share', 'int', 0) === 1) {
                                 if ($filename === '') {
                                     continue;
                                 }
-                                if (in_array($filename, $allowedFiles, true)) {
+                                if ($isAllowedCategorizedFile($filename)) {
                                     $manualList[] = $filename;
                                 }
                             }
@@ -536,6 +548,7 @@ if (rex_request('create_file_share', 'int', 0) === 1) {
                     $defaultFormData['max_downloads'] = '0';
                     $defaultFormData['file_download_limit_rows'] = [];
                     BoardShareService::saveLegal($editShareIdPost, $legal);
+                    BoardShareService::saveSurvey($editShareIdPost, $surveyEnabled, $surveyIntro, $surveyQuestions);
                     $defaultFormData['allow_zip'] = true;
                     $defaultFormData['request_enabled'] = true;
                     $defaultFormData['request_valid_days'] = (string) $defaultRequestValidDays;
@@ -567,7 +580,9 @@ if (rex_request('create_file_share', 'int', 0) === 1) {
                         $user->getLogin()
                     );
 
-                    BoardShareService::saveLegal(BoardShareService::idForToken($token), $legal);
+                    $newShareId = BoardShareService::idForToken($token);
+                    BoardShareService::saveLegal($newShareId, $legal);
+                    BoardShareService::saveSurvey($newShareId, $surveyEnabled, $surveyIntro, $surveyQuestions);
                     $relativeUrl = BoardShareService::buildPublicShareUrl($shareMode, $shareMode === 'article' ? $articleId : 0, $token);
                     $createdShareUrl = rtrim((string) rex::getServer(), '/') . $relativeUrl;
                 }
@@ -1026,6 +1041,15 @@ if ($selectedCategoryId <= 0) {
     echo '</div>';
     echo '</div>';
 
+    $closeSection();
+
+    $openSection(7, 'Statistik-Angaben', 'Optional. Vor den Dateien ein kurzer, freiwilliger Fragebogen – „Überspringen“ ist immer möglich, gefragt wird einmal je Sitzung. Downloads werden mit den Angaben verknüpft und unter Medienstatistik ausgewertet.', 'fa-bar-chart');
+    echo '<div class="checkbox"><label><input type="checkbox" name="survey_enabled" value="1"' . ((bool) $defaultFormData['survey_enabled'] ? ' checked' : '') . '> Statistik-Angaben abfragen</label></div>';
+    echo '<div class="form-group"><label for="survey_intro">Einleitung</label>';
+    echo '<textarea id="survey_intro" class="form-control" name="survey_intro" rows="2" placeholder="Zu statistischen Zwecken fragen wir freiwillig ein paar Angaben ab. Sie werden nur zusammengefasst ausgewertet.">' . htmlspecialchars((string) $defaultFormData['survey_intro']) . '</textarea></div>';
+    echo '<div class="form-group"><label for="survey_questions">Fragen – eine je Zeile</label>';
+    echo '<textarea id="survey_questions" class="form-control klxm-share-mono" name="survey_questions" rows="5" placeholder="Organisation | Presse | Behörde | Verein | Unternehmen | Privat&#10;Wofür nutzen Sie das Material?&#10;Region | Nord | Süd | West | Ost | Ausland">' . htmlspecialchars((string) $defaultFormData['survey_questions']) . '</textarea>';
+    echo '<p class="help-block">Nur die Frage = Freitext. Mit <code>|</code> getrennte Antworten = Auswahl (bis 5 als Optionen, mehr als Liste). Alle Fragen sind freiwillig. Das Land wird zusätzlich erfasst, wenn der Server es mitliefert (z. B. Cloudflare) – IP-Adressen werden nicht gespeichert.</p></div>';
     $closeSection();
 
     echo '<div style="margin-top:15px;">';

@@ -41,3 +41,24 @@ body.rex-theme-dark .klxm-share-actions { background: rgba(32, 43, 53, .96); bor
     body.rex-has-theme:not(.rex-theme-light) .klxm-share-mode.is-active { background: #1d2731; }
     body.rex-has-theme:not(.rex-theme-light) .klxm-share-actions { background: rgba(32, 43, 53, .96); border-color: #3b4652; }
 }
+.klxm-share-mono { font-family: SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; }
+
+/* Auswertung je Freigabe (Medienstatistik) */
+.klxm-stats-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 12px; }
+.klxm-stats-tile { display: flex; flex-direction: column; padding: 12px 14px; border: 1px solid #dfe3e8; border-radius: 4px; background: #fafbfc; }
+.klxm-stats-value { font-size: 26px; font-weight: 700; line-height: 1.1; color: #324050; }
+.klxm-stats-label { font-weight: 600; }
+.klxm-stats-note { color: #6c7a89; font-size: 12px; }
+.klxm-stats h4 { margin-top: 22px; }
+.klxm-stats-question { font-weight: 600; margin: 10px 0 6px; }
+.klxm-stats-bars { display: grid; gap: 5px; }
+.klxm-stats-bar { display: grid; grid-template-columns: minmax(90px, 38%) 1fr 44px; align-items: center; gap: 8px; font-size: 13px; }
+.klxm-stats-bar-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.klxm-stats-bar-track { height: 10px; border-radius: 5px; background: #e9ecef; overflow: hidden; }
+.klxm-stats-bar-fill { display: block; height: 100%; border-radius: 5px; background: #1f6fb2; }
+.klxm-stats-bar-value { text-align: right; font-variant-numeric: tabular-nums; }
+.klxm-stats-table td, .klxm-stats-table th { font-size: 13px; }
+.klxm-stats-freetext { margin: 0; padding-left: 18px; font-size: 13px; }
+body.rex-theme-dark .klxm-stats-tile { background: #1d2731; border-color: #3b4652; }
+body.rex-theme-dark .klxm-stats-value { color: #e1e7ee; }
+body.rex-theme-dark .klxm-stats-bar-track { background: #3b4652; }

@@ -8,7 +8,27 @@ rex_sql_table::get(rex::getTable('klxm_restricted_file_share'))
     ->ensureColumn(new rex_sql_column('legal_privacy', 'varchar(255)', true))
     ->ensureColumn(new rex_sql_column('legal_terms', 'varchar(255)', true))
     ->ensureColumn(new rex_sql_column('legal_terms_required', 'tinyint(1)', false, '0'))
+    ->ensureColumn(new rex_sql_column('survey_enabled', 'tinyint(1)', false, '0'))
+    ->ensureColumn(new rex_sql_column('survey_intro', 'text', true))
+    ->ensureColumn(new rex_sql_column('survey_questions', 'text', true))
     ->alter();
+
+rex_sql_table::get(rex::getTable('klxm_restricted_file_share_download'))
+    ->ensureColumn(new rex_sql_column('event_key', 'varchar(32)', true))
+    ->ensureColumn(new rex_sql_column('country', 'varchar(2)', true))
+    ->ensureColumn(new rex_sql_column('survey_id', 'int(10) unsigned', true))
+    ->alter();
+
+rex_sql_table::get(rex::getTable('klxm_restricted_file_share_survey'))
+    ->ensurePrimaryIdColumn()
+    ->ensureColumn(new rex_sql_column('share_id', 'int(10) unsigned'))
+    ->ensureColumn(new rex_sql_column('request_id', 'int(10) unsigned', true))
+    ->ensureColumn(new rex_sql_column('answers', 'text', true))
+    ->ensureColumn(new rex_sql_column('skipped', 'tinyint(1)', false, '0'))
+    ->ensureColumn(new rex_sql_column('country', 'varchar(2)', true))
+    ->ensureColumn(new rex_sql_column('createdate', 'datetime'))
+    ->ensureIndex(new rex_sql_index('idx_klxm_file_share_survey_share', ['share_id']))
+    ->ensure();
 
 // Media-Manager-Typ für den geschützten Direktzugriff, .htaccess-Block auf neuen Stand
 require_once __DIR__ . '/lib/Restricted/Media/DirectAccessGuard.php';
