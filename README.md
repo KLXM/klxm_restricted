@@ -228,7 +228,11 @@ Freigabelink); eine abgelaufene oder gelöschte Freigabe macht nichts dauerhaft 
 
 ## Installation und Voraussetzungen
 
-1. Im Installer laden, installieren, aktivieren.
+1. **Manuell installieren** (noch nicht im REDAXO-Installer): Unter
+   [Releases](https://github.com/KLXM/klxm_restricted/releases) das ZIP `klxm_restricted-<Version>.zip` laden – es
+   enthält die nötigen Composer-Pakete –, nach `redaxo/src/addons/` entpacken (Ordner `klxm_restricted`) und unter
+   *AddOns* installieren und aktivieren. Für ein Update den Ordner ersetzen und das AddOn erneut installieren
+   (Daten bleiben erhalten, neue Spalten legt `update.php` an).
 2. *KLXM Restricted → Setup*: Module synchronisieren (Dateiablage, Login, Profil, Registrierung, Benutzer-Widget).
 3. *Einstellungen* prüfen (E-Mail-Absender, Logo, Standard-Gültigkeit der Anfrage-Links).
 4. Redakteuren das Recht `klxm_restricted[share]` geben.

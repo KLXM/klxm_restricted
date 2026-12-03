@@ -4,6 +4,8 @@ Alle nennenswerten Änderungen an diesem Addon werden in dieser Datei dokumentie
 
 ## [Unreleased]
 
+- Kein Installer-Upload mehr: Zu jedem Release hängt ein Workflow ein installierbares ZIP mit Composer-Paketen an (manuelle Installation).
+
 ## [2.3.0] - 2026-12-03
 
 ### Neu
