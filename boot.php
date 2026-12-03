@@ -197,7 +197,9 @@ if (rex::isBackend() && rex::getUser()) {
 
         if ($currentPage === 'klxm_restricted/access/matrix') {
             $syncAsset('matrix.js');
+            $syncAsset('matrix-tree.js');
             rex_view::addJsFile($addon->getAssetsUrl('matrix.js'));
+            rex_view::addJsFile($addon->getAssetsUrl('matrix-tree.js') . '?v=' . $addon->getVersion());
         }
 
         if ($currentPage === 'klxm_restricted/shares/list') {

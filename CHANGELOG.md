@@ -4,6 +4,15 @@ Alle nennenswerten Änderungen an diesem Addon werden in dieser Datei dokumentie
 
 ## [Unreleased]
 
+## [2.6.0] - 2026-12-03
+
+### Neu
+- **Rechte-Matrix als Baum:** Kategorien und Medienordner lassen sich auf- und zuklappen (anfangs nur die oberste Ebene und der Weg zu eigenen Regeln). **Live-Suche** nach Name oder ID zeigt Treffer samt übergeordneten Kategorien und hebt sie hervor; dazu „Alle aufklappen“, „Alle zuklappen“ und „Nur eigene Regeln“. Der Tabellenkopf bleibt beim Scrollen stehen, eigene Regeln sind markiert.
+- **Geschützte Ordner:** Die Ordnerauswahl zeigt die Ordnerstruktur wie im Medienpool (nur Ordner mit Zugriff) und hat eine Suche; geschützte Ordner sind sichtbar, aber gesperrt.
+
+### Barrierefreiheit
+- Alle Kästchen der Rechte-Matrix haben eine Beschriftung (Rolle und Kategorie), Auf/Zu-Knöpfe melden ihren Zustand.
+
 ## [2.5.0] - 2026-12-03
 
 ### Neu

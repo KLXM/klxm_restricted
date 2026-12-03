@@ -9,6 +9,7 @@ use KLXM\Restricted\Media\CategoryProtection;
 use rex;
 use rex_csrf_token;
 use rex_media_category;
+use rex_media_category_select;
 use rex_request;
 use rex_sql;
 use rex_url;
@@ -107,24 +108,34 @@ $body = $tableRows === ''
     : '<table class="kx-table"><thead><tr><th>Ordner</th><th>Status</th><th>nur für</th><th class="kx-num">aktive Freigaben</th><th></th></tr></thead><tbody>' . $tableRows . '</tbody></table>';
 echo '<div class="kx-tiles">' . Ui::tile('Ordner mit eigener Regel', Ui::icon('fa-lock', 'violet'), $body, '<span class="kx-muted">Unterordner übernehmen die Regel, solange sie keine eigene haben.</span>', 'kx-tile--wide') . '</div>';
 
-// Ordner schützen
-$options = '';
-$buildOptions = static function (array $categories, int $level) use (&$buildOptions, &$options): void {
-    foreach ($categories as $category) {
-        if (!$category instanceof rex_media_category) {
-            continue;
-        }
-        $id = $category->getId();
-        if (Media\SharePermission::canAccessCategory($id)) {
-            $protected = CategoryProtection::isProtected($id);
-            $options .= '<option value="' . $id . '"' . ($protected || !CategoryProtection::canManage($id) ? ' disabled' : '') . '>'
-                . str_repeat('  ', $level) . rex_escape($category->getName()) . ($protected ? ' (geschützt)' : '') . '</option>';
-        }
-        $buildOptions($category->getChildren(), $level + 1);
+// Ordner schützen: Ordnerbaum wie im Medienpool (nur Ordner mit Zugriff), mit Suche (Selectpicker)
+$select = new rex_media_category_select(true);
+$select->setName('category_id');
+$select->setId('kx-protect-folder');
+$select->setAttribute('class', 'form-control selectpicker');
+$select->setAttribute('data-live-search', 'true');
+$select->setAttribute('data-size', '12');
+$select->setAttribute('data-width', 'auto');
+$select->setAttribute('title', 'Ordner wählen …');
+$select->setAttribute('required', 'required');
+$select->setSelected(0);
+$selectHtml = $select->get();
+// bereits geschützte Ordner (eigene oder geerbte Regel) bleiben sichtbar, sind aber gesperrt
+$open = 0;
+$selectHtml = (string) preg_replace_callback('/<option value="(\d+)"([^>]*)>/', static function (array $m) use (&$open): string {
+    $id = (int) $m[1];
+    if (CategoryProtection::isProtected($id)) {
+        return '<option value="' . $id . '"' . $m[2] . ' disabled data-subtext="geschützt">';
     }
-};
-$buildOptions(rex_media_category::getRootCategories(), 0);
-if (!preg_match('/<option value="\\d+">/', $options)) {
+    if (!CategoryProtection::canManage($id)) {
+        return '<option value="' . $id . '"' . $m[2] . ' disabled>';
+    }
+    ++$open;
+
+    return $m[0];
+}, $selectHtml);
+$selectHtml = (string) preg_replace('/^(<select[^>]*>)/', '$1<option value="">Ordner wählen …</option>', $selectHtml);
+if (0 === $open) {
     $form = '<p class="kx-tile-text">Alle Ordner, auf die ihr Zugriff habt, sind bereits geschützt. Neue Ordner legt ihr in MediaPlace oder im Medienpool an.</p>';
     echo '<div class="kx-tiles">' . Ui::tile('Ordner schützen', Ui::icon('fa-plus', 'ok'), $form, '', 'kx-tile--wide') . '</div>';
 
@@ -133,7 +144,7 @@ if (!preg_match('/<option value="\\d+">/', $options)) {
 $form = '<form method="post" class="form-inline">'
     . '<input type="hidden" name="_csrf_token" value="' . rex_escape($csrf->getValue()) . '">'
     . '<input type="hidden" name="folder_action" value="protect">'
-    . '<select name="category_id" class="form-control" style="min-width:280px;white-space:pre" required><option value="">Ordner wählen …</option>' . $options . '</select> '
+    . '<label class="sr-only" for="kx-protect-folder">Ordner</label>' . $selectHtml . ' '
     . '<button type="submit" class="btn btn-primary"><i class="rex-icon fa-lock"></i> Ordner schützen</button></form>'
     . '<p class="kx-tile-text">Der Ordner ist danach auf der Website für niemanden mehr direkt erreichbar – nur über Freigabe-Links. Bilder daraus erscheinen nicht mehr auf der Website.</p>';
 echo '<div class="kx-tiles">' . Ui::tile('Ordner schützen', Ui::icon('fa-plus', 'ok'), $form, '', 'kx-tile--wide') . '</div>';
