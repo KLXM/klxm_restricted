@@ -45,10 +45,39 @@ $roleTooltips = [
 // Helper to fetch directly assigned roles for fast rendering
 $pm = new PermissionManager();
 
+// Baum: Zeilen kennen ihren Elternknoten, Kategorien mit Inhalt bekommen einen Auf/Zu-Knopf (assets/matrix-tree.js)
+$treeRow = static function (string $node, string $parent, int $depth, string $name, int $id, bool $hasChildren, bool $own): string {
+    return '<tr class="kx-tree-row" data-node="' . $node . '" data-parent="' . $parent . '" data-depth="' . $depth . '"'
+        . ' data-search="' . htmlspecialchars(mb_strtolower($name . ' ' . $id)) . '"' . ($hasChildren ? ' data-has-children="1"' : '') . ($own ? ' data-own="1"' : '') . '>';
+};
+$treeCell = static function (int $depth, string $icon, string $name, int $id, bool $hasChildren, bool $own, bool $strong = true): string {
+    $label = htmlspecialchars($name);
+    $toggle = $hasChildren
+        ? '<button type="button" class="kx-tree-toggle" aria-expanded="false" aria-label="Unterpunkte von ' . $label . ' anzeigen"><i class="rex-icon fa-caret-right" aria-hidden="true"></i></button>'
+        : '<span class="kx-tree-spacer" aria-hidden="true"></span>';
+
+    return '<td class="kx-tree-cell" style="padding-left: ' . ($depth * 20 + 6) . 'px;">' . $toggle
+        . '<i class="rex-icon ' . $icon . '" aria-hidden="true"></i> '
+        . ($strong ? '<strong class="kx-tree-name">' . $label . '</strong>' : '<span class="kx-tree-name">' . $label . '</span>')
+        . ' <small class="text-muted">[' . $id . ']</small>'
+        . ($own ? ' <span class="label label-info kx-own">eigene Regel</span>' : '')
+        . '</td>';
+};
+$treeToolbar = static function (string $id, string $what): string {
+    return '<div class="kx-tree-toolbar" data-kx-tree-for="' . $id . '">'
+        . '<label class="sr-only" for="' . $id . '-search">' . $what . ' durchsuchen</label>'
+        . '<input type="search" class="form-control kx-tree-search" id="' . $id . '-search" placeholder="' . $what . ' durchsuchen (Name oder ID) …" autocomplete="off">'
+        . '<button type="button" class="btn btn-default btn-sm" data-kx-tree="expand"><i class="rex-icon fa-plus-square-o" aria-hidden="true"></i> Alle aufklappen</button>'
+        . '<button type="button" class="btn btn-default btn-sm" data-kx-tree="collapse"><i class="rex-icon fa-minus-square-o" aria-hidden="true"></i> Alle zuklappen</button>'
+        . '<label class="checkbox-inline"><input type="checkbox" data-kx-tree="own"> Nur eigene Regeln</label>'
+        . '<span class="kx-tree-count text-muted" role="status" aria-live="polite"></span>'
+        . '</div>';
+};
+
 
 $renderStructureMatrix = !$ycomActive;
 if ($renderStructureMatrix) {
-    $content = '<table class="table table-striped table-hover">';
+    $content = $treeToolbar('kx-matrix-structure', 'Struktur') . '<div class="kx-tree-scroll"><table class="table table-hover kx-tree-table" id="kx-matrix-structure">';
     $content .= '<thead><tr>';
     $content .= '<th>Struktur (Kategorie/Artikel)</th>';
     foreach ($roles as $role) {
@@ -66,7 +95,7 @@ if ($renderStructureMatrix) {
     $content .= '<tbody>';
 
 // Recursive function to render the category tree
-$renderCategory = static function (rex_category $category, int $depth = 0) use (&$renderCategory, $roles, $pm) {
+$renderCategory = static function (rex_category $category, int $depth = 0) use (&$renderCategory, $roles, $pm, $treeRow, $treeCell) {
     $indent = $depth * 20;
 
     // Explicit roles
@@ -76,10 +105,11 @@ $renderCategory = static function (rex_category $category, int $depth = 0) use (
     // If no roles are set and none are inherited, it is effectively public by default
     $isPublicDefault = empty($assignedRoles) && empty($inheritedRoles);
 
-    $html = '<tr>';
-    $html .= '<td style="padding-left: ' . ($indent + 10) . 'px;">';
-    $html .= '<i class="rex-icon rex-icon-category"></i> <strong>' . htmlspecialchars($category->getName()) . '</strong> <small class="text-muted">[' . $category->getId() . ']</small>';
-    $html .= '</td>';
+    $articlesInCat = array_filter($category->getArticles(false), static fn (\rex_article $a): bool => !$a->isStartArticle());
+    $hasChildren = [] !== $category->getChildren(false) || [] !== $articlesInCat;
+    $own = [] !== $assignedRoles;
+    $html = $treeRow('c' . $category->getId(), $category->getParentId() > 0 ? 'c' . $category->getParentId() : '', $depth, $category->getName(), $category->getId(), $hasChildren, $own);
+    $html .= $treeCell($depth, 'rex-icon-category', $category->getName(), $category->getId(), $hasChildren, $own);
 
     foreach ($roles as $role) {
         $checked = in_array((int) $role['id'], $assignedRoles, true) ? 'checked' : '';
@@ -96,25 +126,20 @@ $renderCategory = static function (rex_category $category, int $depth = 0) use (
             $opacity = 'style="opacity: 0.4;"';
         }
         $html .= '<td class="text-center">';
-        $html .= '<input type="checkbox" class="klxm-matrix-checkbox" ' . $checked . ' ' . $disabled . ' ' . $opacity . ' ';
+        $html .= '<input type="checkbox" class="klxm-matrix-checkbox" ' . $checked . ' ' . $disabled . ' ' . $opacity . ' aria-label="' . htmlspecialchars($role['name'] . ': ' . $category->getName()) . '" ';
         $html .= 'data-item-type="category" data-item-id="' . $category->getId() . '" data-role-id="' . $role['id'] . '">';
         $html .= '</td>';
     }
 
     $requestEnabled = in_array(PermissionManager::REQUEST_ENABLED, $pm->getRolesForItem('request_category', $category->getId()), true);
     $html .= '<td class="text-center">';
-    $html .= '<input type="checkbox" class="klxm-request-checkbox" ' . ($requestEnabled ? 'checked' : '') . ' ';
+    $html .= '<input type="checkbox" class="klxm-request-checkbox" ' . ($requestEnabled ? 'checked' : '') . ' aria-label="' . htmlspecialchars('Zugriff anfragen: ' . $category->getName()) . '" ';
     $html .= 'data-item-type="request_category" data-item-id="' . $category->getId() . '" data-role-id="' . PermissionManager::REQUEST_ENABLED . '">';
     $html .= '</td>';
     $html .= '</tr>';
 
     // Articles inside this category
-    $articles = $category->getArticles(false);
-    foreach ($articles as $article) {
-        // Skip start article since it represents the category itself regarding rights in this simplified matrix
-        if ($article->isStartArticle()) {
-            continue;
-        }
+    foreach ($articlesInCat as $article) {
 
         $artAssignedRoles = $pm->getRolesForItem('article', $article->getId());
         $artInheritedRoles = $pm->getInheritedRolesForCategory($article->getCategoryId());
@@ -122,10 +147,9 @@ $renderCategory = static function (rex_category $category, int $depth = 0) use (
         // If neither the article nor its parent category tree has roles, it is effectively public
         $isArtPublicDefault = empty($artAssignedRoles) && empty($artInheritedRoles);
 
-        $html .= '<tr>';
-        $html .= '<td style="padding-left: ' . ($indent + 30) . 'px;">';
-        $html .= '<i class="rex-icon rex-icon-article"></i> ' . htmlspecialchars($article->getName()) . ' <small class="text-muted">[' . $article->getId() . ']</small>';
-        $html .= '</td>';
+        $artOwn = [] !== $artAssignedRoles;
+        $html .= $treeRow('a' . $article->getId(), 'c' . $category->getId(), $depth + 1, $article->getName(), $article->getId(), false, $artOwn);
+        $html .= $treeCell($depth + 1, 'rex-icon-article', $article->getName(), $article->getId(), false, $artOwn, false);
 
         foreach ($roles as $role) {
             $checkedArt = in_array((int) $role['id'], $artAssignedRoles, true) ? 'checked' : '';
@@ -142,7 +166,7 @@ $renderCategory = static function (rex_category $category, int $depth = 0) use (
                 $opacityArt = 'style="opacity: 0.4;"';
             }
             $html .= '<td class="text-center">';
-            $html .= '<input type="checkbox" class="klxm-matrix-checkbox" ' . $checkedArt . ' ' . $disabledArt . ' ' . $opacityArt . ' ';
+            $html .= '<input type="checkbox" class="klxm-matrix-checkbox" ' . $checkedArt . ' ' . $disabledArt . ' ' . $opacityArt . ' aria-label="' . htmlspecialchars($role['name'] . ': ' . $article->getName()) . '" ';
             $html .= 'data-item-type="article" data-item-id="' . $article->getId() . '" data-role-id="' . $role['id'] . '">';
             $html .= '</td>';
         }
@@ -151,7 +175,7 @@ $renderCategory = static function (rex_category $category, int $depth = 0) use (
         $requestInherited = !$requestAssigned && $pm->isAccessRequestEnabledForCategory($article->getCategoryId());
 
         $html .= '<td class="text-center">';
-        $html .= '<input type="checkbox" class="klxm-request-checkbox" ' . ($requestAssigned || $requestInherited ? 'checked' : '') . ' ';
+        $html .= '<input type="checkbox" class="klxm-request-checkbox" ' . ($requestAssigned || $requestInherited ? 'checked' : '') . ' aria-label="' . htmlspecialchars('Zugriff anfragen: ' . $article->getName()) . '" ';
         if ($requestInherited) {
             $html .= 'disabled title="Von Kategorie vererbt" style="opacity: 0.4;" ';
         }
@@ -174,7 +198,7 @@ $renderCategory = static function (rex_category $category, int $depth = 0) use (
         $content .= $renderCategory($rootCategory, 0);
     }
 
-    $content .= '</tbody></table>';
+    $content .= '</tbody></table></div>';
 
     $fragment = new rex_fragment();
     $fragment->setVar('class', 'success', false);
@@ -189,7 +213,7 @@ $renderCategory = static function (rex_category $category, int $depth = 0) use (
 $mediaRoles = $roles;
 array_splice($mediaRoles, 1, 0, [['id' => PermissionManager::ROLE_SHARE_ONLY, 'name' => '🔗 Nur per Freigabe']]);
 
-$mediaContent = '<table class="table table-striped table-hover">';
+$mediaContent = $treeToolbar('kx-matrix-media', 'Medienordner') . '<div class="kx-tree-scroll"><table class="table table-hover kx-tree-table" id="kx-matrix-media">';
 $mediaContent .= '<thead><tr>';
 $mediaContent .= '<th>Medienpool-Kategorien</th>';
 foreach ($mediaRoles as $role) {
@@ -206,7 +230,7 @@ $mediaContent .= '</tr></thead>';
 $mediaContent .= '<tbody>';
 
 // Recursive function to render the media category tree
-$renderMediaCategory = static function (rex_media_category $category, int $depth = 0) use (&$renderMediaCategory, $mediaRoles, $pm) {
+$renderMediaCategory = static function (rex_media_category $category, int $depth = 0) use (&$renderMediaCategory, $mediaRoles, $pm, $treeRow, $treeCell) {
     $roles = $mediaRoles;
     $indent = $depth * 20;
 
@@ -217,10 +241,10 @@ $renderMediaCategory = static function (rex_media_category $category, int $depth
     // If no explicit rules on media_category anywhere in tree
     $isPublicDefault = empty($assignedRoles) && empty($inheritedRoles);
 
-    $html = '<tr>';
-    $html .= '<td style="padding-left: ' . ($indent + 10) . 'px;">';
-    $html .= '<i class="rex-icon rex-icon-media-category"></i> <strong>' . htmlspecialchars($category->getName()) . '</strong> <small class="text-muted">[' . $category->getId() . ']</small>';
-    $html .= '</td>';
+    $children = $category->getChildren();
+    $own = [] !== $assignedRoles;
+    $html = $treeRow('m' . $category->getId(), $category->getParentId() > 0 ? 'm' . $category->getParentId() : '', $depth, $category->getName(), $category->getId(), [] !== $children, $own);
+    $html .= $treeCell($depth, 'rex-icon-media-category', $category->getName(), $category->getId(), [] !== $children, $own);
 
     foreach ($roles as $role) {
         $checked = in_array((int) $role['id'], $assignedRoles, true) ? 'checked' : '';
@@ -237,13 +261,12 @@ $renderMediaCategory = static function (rex_media_category $category, int $depth
             $opacity = 'style="opacity: 0.4;"';
         }
         $html .= '<td class="text-center">';
-        $html .= '<input type="checkbox" class="klxm-matrix-checkbox" ' . $checked . ' ' . $disabled . ' ' . $opacity . ' ';
+        $html .= '<input type="checkbox" class="klxm-matrix-checkbox" ' . $checked . ' ' . $disabled . ' ' . $opacity . ' aria-label="' . htmlspecialchars($role['name'] . ': ' . $category->getName()) . '" ';
         $html .= 'data-item-type="media_category" data-item-id="' . $category->getId() . '" data-role-id="' . $role['id'] . '">';
         $html .= '</td>';
     }
     $html .= '</tr>';
 
-    $children = $category->getChildren();
     foreach ($children as $child) {
         $html .= $renderMediaCategory($child, $depth + 1);
     }
@@ -257,7 +280,7 @@ foreach ($rootMediaCategories as $rootMediaCategory) {
     $mediaContent .= $renderMediaCategory($rootMediaCategory, 0);
 }
 
-$mediaContent .= '</tbody></table>';
+$mediaContent .= '</tbody></table></div>';
 
 $fragmentMedia = new rex_fragment();
 $fragmentMedia->setVar('class', 'info', false);

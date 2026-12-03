@@ -110,3 +110,21 @@ body.rex-theme-dark {
 .kx-chip--ok { background: var(--kx-ok-bg); color: var(--kx-ok); }
 .kx-chip--warn { background: var(--kx-warn-bg); color: var(--kx-warn); }
 .kx-muted { color: var(--kx-muted); }
+
+/* Rechte-Matrix als Baum */
+.kx-tree-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 12px; }
+.kx-tree-toolbar .kx-tree-search { flex: 1 1 260px; max-width: 420px; }
+.kx-tree-toolbar .checkbox-inline { padding-top: 0; }
+.kx-tree-scroll { max-height: 75vh; overflow: auto; }
+.kx-tree-table thead th { position: sticky; top: 0; z-index: 2; background: var(--kx-bg, #fff); box-shadow: inset 0 -1px 0 var(--kx-border, #dfe3e9); }
+.kx-tree-table .kx-tree-cell { white-space: nowrap; }
+.kx-tree-toggle { display: inline-grid; place-items: center; width: 22px; height: 22px; margin-right: 4px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: inherit; vertical-align: middle; cursor: pointer; }
+.kx-tree-toggle:hover { background: var(--kx-bg-soft, #f4f6f8); }
+.kx-tree-toggle:focus-visible { outline: 2px solid #2a6aa8; outline-offset: 1px; }
+.kx-tree-toggle .rex-icon { transition: transform .15s; }
+.kx-tree-toggle[aria-expanded="true"] .rex-icon { transform: rotate(90deg); }
+.kx-tree-spacer { display: inline-block; width: 26px; }
+.kx-tree-table tr.kx-match > td:first-child { box-shadow: inset 3px 0 0 #2a6aa8; }
+.kx-tree-table mark { padding: 0 1px; background: #fde68a; color: inherit; }
+.kx-tree-table .kx-own { font-weight: 500; }
+@media (prefers-reduced-motion: reduce) { .kx-tree-toggle .rex-icon { transition: none; } }
