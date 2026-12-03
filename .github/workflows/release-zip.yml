@@ -1,0 +1,40 @@
+name: Release-ZIP
+
+# Noch nicht im REDAXO-Installer: Zu jedem Release ein installierbares ZIP (mit Composer-Paketen) anhängen.
+on:
+  release:
+    types:
+      - published
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release-Tag, an den das ZIP angehängt wird'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  zip:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ env.TAG }}
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          tools: composer
+      # Passkeys (WebAuthn) brauchen die Pakete aus composer.json – im Repo liegt kein vendor/
+      - run: composer install --no-dev --prefer-dist --no-progress --optimize-autoloader
+      - name: ZIP bauen
+        run: |
+          mkdir -p build/klxm_restricted
+          rsync -a --exclude '.git*' --exclude '.github' --exclude 'build' ./ build/klxm_restricted/
+          cd build && zip -qr "klxm_restricted-${TAG}.zip" klxm_restricted
+      - name: An das Release hängen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" "build/klxm_restricted-${TAG}.zip" --clobber
