@@ -1,0 +1,43 @@
+/* Dateiablage teilen: Formular in nummerierten Abschnitten */
+.klxm-share-form { max-width: 1200px; }
+.klxm-share-head { display: flex; align-items: center; gap: 16px; margin: 0 0 18px; }
+.klxm-share-title { margin: 0; font-size: 22px; }
+.klxm-share-section { margin-bottom: 18px; }
+.klxm-share-section > .panel-heading { padding: 14px 18px; }
+.klxm-share-section .panel-title { font-size: 16px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
+.klxm-share-step {
+    display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; margin-right: 6px;
+    border-radius: 50%; background: #324050; color: #fff; font-size: 13px; font-weight: 700;
+}
+.klxm-share-section-help { margin: 6px 0 0 36px; color: #6c7a89; font-size: 13px; font-weight: 400; }
+.klxm-share-section > .panel-body { padding: 18px; }
+.klxm-share-required { margin-left: 6px; padding: 1px 6px; border-radius: 3px; background: #e9ecef; color: #495057; font-size: 11px; font-weight: 600; }
+
+/* Quelle als Auswahlkarten */
+.klxm-share-modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.klxm-share-mode {
+    display: block; margin: 0; padding: 12px 14px; border: 1px solid #c7ccd3; border-radius: 4px;
+    font-weight: 400; cursor: pointer; transition: border-color .15s, box-shadow .15s;
+}
+.klxm-share-mode:hover { border-color: #8a96a3; }
+.klxm-share-mode.is-active { border-color: #1f6fb2; box-shadow: inset 3px 0 0 #1f6fb2; background: #f5f9fd; }
+.klxm-share-mode input { margin-right: 6px; }
+.klxm-share-mode span { display: block; margin: 4px 0 0 22px; color: #6c7a89; font-size: 12.5px; line-height: 1.4; }
+.klxm-share-category { max-width: 420px; margin-bottom: 0; }
+.klxm-share-summary { margin: 0; font-size: 14px; }
+
+/* Speichern-Leiste bleibt beim Scrollen sichtbar */
+.klxm-share-actions {
+    position: sticky; bottom: 0; z-index: 5; display: flex; align-items: center; gap: 8px;
+    margin: 0 -1px; padding: 12px 18px; border: 1px solid #dfe3e8; border-radius: 4px 4px 0 0;
+    background: rgba(255, 255, 255, .96); box-shadow: 0 -4px 12px rgba(0, 0, 0, .06);
+}
+
+body.rex-theme-dark .klxm-share-mode { border-color: #3b4652; }
+body.rex-theme-dark .klxm-share-mode.is-active { background: #1d2731; }
+body.rex-theme-dark .klxm-share-actions { background: rgba(32, 43, 53, .96); border-color: #3b4652; }
+@media (prefers-color-scheme: dark) {
+    body.rex-has-theme:not(.rex-theme-light) .klxm-share-mode { border-color: #3b4652; }
+    body.rex-has-theme:not(.rex-theme-light) .klxm-share-mode.is-active { background: #1d2731; }
+    body.rex-has-theme:not(.rex-theme-light) .klxm-share-actions { background: rgba(32, 43, 53, .96); border-color: #3b4652; }
+}

@@ -17,7 +17,7 @@ use rex_view;
 
 $user = rex::requireUser();
 if (!$user->isAdmin() && !$user->hasPerm('klxm_restricted[share]')) {
-    echo rex_view::error('Keine Berechtigung fuer Dateifreigaben.');
+    echo rex_view::error('Keine Berechtigung für Dateifreigaben.');
     return;
 }
 
@@ -185,7 +185,33 @@ $defaultFormData = [
     'manual_groups' => [],
     'categorized_groups' => [],
     'request_fields' => [],
+    'legal_imprint' => '',
+    'legal_privacy' => '',
+    'legal_terms' => '',
+    'legal_terms_required' => false,
 ];
+
+// Aus mediaplace (Mehrfachauswahl oder Detailansicht): files=a.pdf,b.jpg → neue Freigabe mit diesen Dateien.
+// Kategorisierter Share, weil die Dateien aus verschiedenen Kategorien stammen können.
+$prefillFiles = [];
+if ($func === 'new_share') {
+    foreach (explode(',', rex_request('files', 'string', '')) as $prefillFile) {
+        $prefillFile = trim($prefillFile);
+        if ($prefillFile !== '' && basename($prefillFile) === $prefillFile && \rex_media::get($prefillFile)) {
+            $prefillFiles[] = $prefillFile;
+        }
+    }
+    $prefillFiles = array_values(array_unique($prefillFiles));
+    if ($prefillFiles !== []) {
+        $sourceMode = 'categorized';
+        $defaultFormData['categorized_groups'] = [[
+            'name' => '',
+            'source' => 'manual',
+            'media_category_id' => 0,
+            'files' => $prefillFiles,
+        ]];
+    }
+}
 
 if (is_array($editShare)) {
     $defaultFormData['title'] = (string) ($editShare['title'] ?? '');
@@ -219,6 +245,10 @@ if (is_array($editShare)) {
         ? (string) $editShare['request_intro_text']
         : $defaultFormData['request_intro_text'];
     $defaultFormData['request_fields'] = $decodeRequestFields((string) ($editShare['request_form_json'] ?? ''));
+    $defaultFormData['legal_imprint'] = (string) ($editShare['legal_imprint'] ?? '');
+    $defaultFormData['legal_privacy'] = (string) ($editShare['legal_privacy'] ?? '');
+    $defaultFormData['legal_terms'] = (string) ($editShare['legal_terms'] ?? '');
+    $defaultFormData['legal_terms_required'] = (int) ($editShare['legal_terms_required'] ?? 0) === 1;
 
     $groupedFiles = $decodeGroupedFiles((string) ($editShare['grouped_files'] ?? ''));
     if ($sourceMode === 'manual') {
@@ -296,6 +326,13 @@ if (rex_request('create_file_share', 'int', 0) === 1) {
         $categorizedGroupCategoryIds = rex_request('categorized_group_media_category_id', 'array', []);
         $categorizedGroupManualFiles = rex_request('categorized_group_manual_files', 'array', []);
         $categorizedGroupManualMedialists = rex_request('categorized_group_manual_medialist', 'array', []);
+        // Rechtliches: Adresse hat Vorrang vor der gewählten Seite
+        $legal = ['terms_required' => rex_request('legal_terms_required', 'int', 0) === 1];
+        foreach (['imprint', 'privacy', 'terms'] as $legalKey) {
+            $legalUrl = trim(rex_request('legal_' . $legalKey . '_url', 'string', ''));
+            $legalArticle = rex_request('legal_' . $legalKey . '_article', 'int', 0);
+            $legal[$legalKey] = $legalUrl !== '' ? $legalUrl : ($legalArticle > 0 ? (string) $legalArticle : '');
+        }
 
         $fileDownloadLimits = [];
         $fileLimitRowCount = max(count($fileLimitMedialists), count($fileLimitValues));
@@ -386,7 +423,8 @@ if (rex_request('create_file_share', 'int', 0) === 1) {
                     $groupCategoryId = isset($categorizedGroupCategoryIds[$groupKey]) ? (int) $categorizedGroupCategoryIds[$groupKey] : 0;
 
                     if ($groupName === '') {
-                        continue;
+                        // ohne Namen (z. B. Freigabe aus mediaplace): eine Rubrik „Dateien“ statt verwerfen
+                        $groupName = 'Dateien';
                     }
 
                     if ($groupSource === 'media_category') {
@@ -447,9 +485,9 @@ if (rex_request('create_file_share', 'int', 0) === 1) {
             }
 
             if ($sourceMode === 'manual' && $validManualFiles === []) {
-                echo rex_view::error('Bitte bei manueller Gruppierung mindestens eine Datei auswaehlen.');
+                echo rex_view::error('Bitte mindestens eine Datei ankreuzen.');
             } elseif ($sourceMode === 'categorized' && $categorizedGroups === []) {
-                echo rex_view::error('Bitte mindestens einen gültigen Kategorien-Block anlegen.');
+                echo rex_view::error('Bitte mindestens eine Rubrik mit Dateien oder einer Medienkategorie anlegen.');
             } else {
                 $expiresAt = null;
                 if ($expiresRaw !== '') {
@@ -497,6 +535,7 @@ if (rex_request('create_file_share', 'int', 0) === 1) {
                     $defaultFormData['expires_at'] = '';
                     $defaultFormData['max_downloads'] = '0';
                     $defaultFormData['file_download_limit_rows'] = [];
+                    BoardShareService::saveLegal($editShareIdPost, $legal);
                     $defaultFormData['allow_zip'] = true;
                     $defaultFormData['request_enabled'] = true;
                     $defaultFormData['request_valid_days'] = (string) $defaultRequestValidDays;
@@ -528,9 +567,9 @@ if (rex_request('create_file_share', 'int', 0) === 1) {
                         $user->getLogin()
                     );
 
+                    BoardShareService::saveLegal(BoardShareService::idForToken($token), $legal);
                     $relativeUrl = BoardShareService::buildPublicShareUrl($shareMode, $shareMode === 'article' ? $articleId : 0, $token);
                     $createdShareUrl = rtrim((string) rex::getServer(), '/') . $relativeUrl;
-                    echo rex_view::success('Dateifreigabe erstellt. Link unten kopieren oder teilen.');
                 }
             }
         }
@@ -592,7 +631,7 @@ foreach ($topCategoryRows as $row) {
     ];
 }
 
-$showForm = in_array($func, ['edit_share', 'new_share'], true) || rex_request('create_file_share', 'int', 0) === 1;
+$showForm = (in_array($func, ['edit_share', 'new_share'], true) || rex_request('create_file_share', 'int', 0) === 1) && $createdShareUrl === '';
 $newShareUrl = rex_url::backendController([
     'page' => 'mediapool/klxm_restricted_file_share',
     'func' => 'new_share',
@@ -604,13 +643,29 @@ $listUrl = rex_url::backendController([
 ]);
 
 if ($showForm) {
-echo '<div class="panel panel-primary">';
-echo '<div class="panel-heading"><h3 class="panel-title">Dateiablage teilen</h3></div>';
-echo '<div class="panel-body">';
-echo '<p>Ausgabe erfolgt immer seitengebunden über einen REDAXO-Artikel.</p>';
-echo '<p><a class="btn btn-default" href="' . $listUrl . '">Zur Liste</a></p>';
+$openSection = static function (int $number, string $title, string $help = '', string $icon = ''): void {
+    echo '<section class="panel panel-default klxm-share-section">';
+    echo '<header class="panel-heading"><h3 class="panel-title"><span class="klxm-share-step">' . $number . '</span>'
+        . ($icon !== '' ? '<i class="rex-icon ' . $icon . '" aria-hidden="true"></i> ' : '') . htmlspecialchars($title) . '</h3>'
+        . ($help !== '' ? '<p class="klxm-share-section-help">' . $help . '</p>' : '') . '</header>';
+    echo '<div class="panel-body">';
+};
+$closeSection = static function (): void {
+    echo '</div></section>';
+};
+$isEditView = $func === 'edit_share' && $editShareId > 0 && is_array($editShare);
+$formTitle = $isEditView
+    ? 'Freigabe bearbeiten: ' . (trim((string) ($editShare['title'] ?? '')) !== '' ? (string) $editShare['title'] : '#' . (int) $editShareId)
+    : 'Neue Freigabe';
 
-echo '<form method="get" class="form-inline" style="margin-bottom:15px;">';
+echo '<div class="klxm-share-form">';
+echo '<div class="klxm-share-head">';
+echo '<a class="btn btn-default btn-sm" href="' . $listUrl . '"><i class="rex-icon fa-arrow-left" aria-hidden="true"></i> Zur Liste</a>';
+echo '<h2 class="klxm-share-title">' . htmlspecialchars($formTitle) . '</h2>';
+echo '</div>';
+
+$openSection(1, 'Quelle', 'Was soll geteilt werden? Eine Änderung lädt die Seite neu – am besten zuerst festlegen.', 'fa-folder-open');
+echo '<form method="get" class="klxm-share-source">';
 echo '<input type="hidden" name="page" value="mediapool/klxm_restricted_file_share">';
 if ($func === 'edit_share' && $editShareId > 0) {
     echo '<input type="hidden" name="func" value="edit_share">';
@@ -618,30 +673,32 @@ if ($func === 'edit_share' && $editShareId > 0) {
 } elseif ($func === 'new_share') {
     echo '<input type="hidden" name="func" value="new_share">';
 }
-echo '<div class="form-group" style="min-width:360px; margin-right:12px;">';
-echo '<label for="media_category_id" style="margin-right:8px;">Medienpool-Kategorie</label>';
-echo $categorySelectHtml;
+$sourceModes = [
+    'category' => ['Ganze Kategorie', 'Alle Dateien einer Medienkategorie – neue Dateien dort sind automatisch dabei.', 'fa-folder'],
+    'manual' => ['Dateien einer Kategorie auswählen', 'Einzelne Dateien ankreuzen und in Rubriken ordnen.', 'fa-check-square-o'],
+    'categorized' => ['Rubriken frei zusammenstellen', 'Mehrere Rubriken, je Rubrik Dateien aus beliebigen Kategorien oder eine ganze Kategorie.', 'fa-th-list'],
+];
+echo '<div class="klxm-share-modes" role="radiogroup" aria-label="Quelle">';
+foreach ($sourceModes as $modeKey => [$modeLabel, $modeHelp, $modeIcon]) {
+    echo '<label class="klxm-share-mode' . ($sourceMode === $modeKey ? ' is-active' : '') . '">'
+        . '<input type="radio" name="source_mode" value="' . $modeKey . '"' . ($sourceMode === $modeKey ? ' checked' : '') . ' onchange="this.form.submit();">'
+        . '<i class="rex-icon ' . $modeIcon . '" aria-hidden="true"></i> <strong>' . $modeLabel . '</strong>'
+        . '<span>' . $modeHelp . '</span></label>';
+}
 echo '</div>';
-echo '<div class="form-group">';
-echo '<label for="source_mode" style="margin-right:8px;">Quellenmodus</label>';
-echo '<select id="source_mode" name="source_mode" class="form-control" onchange="this.form.submit();">';
-echo '<option value="category"' . ($sourceMode === 'category' ? ' selected' : '') . '>Komplette Kategorie</option>';
-echo '<option value="manual"' . ($sourceMode === 'manual' ? ' selected' : '') . '>Manuelle Gruppierung</option>';
-echo '<option value="categorized"' . ($sourceMode === 'categorized' ? ' selected' : '') . '>Kategorisierter Share (Repeater)</option>';
-echo '</select>';
-echo '</div>';
-echo '</form>';
-
-if ($createdShareUrl !== '') {
-    echo '<div class="alert alert-success">';
-    echo '<strong>Freigabelink:</strong><br>';
-    echo '<input class="form-control" type="text" readonly value="' . htmlspecialchars($createdShareUrl) . '">';
+if ($sourceMode !== 'categorized') {
+    echo '<div class="form-group klxm-share-category">';
+    echo '<label for="media_category_id">Medienkategorie</label>';
+    echo $categorySelectHtml;
     echo '</div>';
 }
+echo '</form>';
+$closeSection();
+
 
 if ($selectedCategoryId <= 0) {
     echo rex_view::info('Bitte zuerst eine Medienpool-Kategorie waehlen.');
-} elseif ($mediaRows === []) {
+} elseif ($mediaRows === [] && $sourceMode !== 'categorized') {
     echo rex_view::info('In dieser Kategorie sind keine Medien vorhanden.');
 } else {
     $isEditMode = $editShareId > 0 && is_array($editShare);
@@ -671,178 +728,8 @@ if ($selectedCategoryId <= 0) {
     echo '<input type="hidden" name="source_mode" value="' . htmlspecialchars($sourceMode) . '">';
     echo '<input type="hidden" name="media_category_id" value="' . (int) $selectedCategoryId . '">';
 
-    echo '<div class="row">';
-    echo '<div class="col-md-6">';
-    echo '<div class="form-group" data-share-mode-article="1">';
-    echo '<label for="article_id">Ausgabeseite (REDAXO-Artikel)</label>';
-    echo \rex_var_link::getWidget(1, 'article_id', $selectedArticleId);
-    echo '<p class="help-block">Diese Seite legt der Redakteur normal an (Text, Hinweise etc.). Das Modul "KLXM Restricted Dateiablage" zeigt die Dateien an.</p>';
-    echo '</div>';
-    echo '</div>';
-    echo '<div class="col-md-6">';
-    echo '<div class="form-group">';
-    echo '<label for="share_title">Titel (optional)</label>';
-    echo '<input id="share_title" class="form-control" type="text" name="share_title" maxlength="191" value="' . htmlspecialchars((string) $defaultFormData['title']) . '">';
-    echo '</div>';
-    echo '</div>';
-    echo '</div>';
-
-    echo '<div class="form-group">';
-    echo '<label for="share_description">Beschreibung / Intro (optional)</label>';
-    echo '<textarea id="share_description" class="form-control" name="share_description" rows="3">' . htmlspecialchars((string) $defaultFormData['description']) . '</textarea>';
-    echo '</div>';
-
-    echo '<div class="row">';
-    echo '<div class="col-md-4">';
-    echo '<div class="form-group">';
-    echo '<label for="expires_at">Ablauf (optional)</label>';
-    echo '<input id="expires_at" class="form-control" type="datetime-local" name="expires_at" value="' . htmlspecialchars($expiresInputValue) . '">';
-    echo '</div>';
-    echo '</div>';
-
-    echo '<div class="col-md-4">';
-    echo '<div class="form-group">';
-    echo '<label for="share_password">Passwort (optional)</label>';
-    echo '<input id="share_password" class="form-control" type="text" name="share_password">';
-    if ($isEditMode) {
-        echo '<div class="checkbox" style="margin-top:8px;"><label><input type="checkbox" name="clear_password" value="1"> Vorhandenes Passwort entfernen</label></div>';
-        echo '<p class="help-block">Leer lassen = vorhandenes Passwort bleibt unverändert.</p>';
-    }
-    echo '</div>';
-    echo '</div>';
-
-    echo '<div class="col-md-4">';
-    echo '<div class="form-group">';
-    echo '<label for="max_downloads">Maximale Downloads (optional)</label>';
-    echo '<input id="max_downloads" class="form-control" type="number" min="0" step="1" name="max_downloads" placeholder="0 = unbegrenzt" value="' . htmlspecialchars((string) $defaultFormData['max_downloads']) . '">';
-    echo '<div class="alert alert-info" style="margin-top:8px; margin-bottom:0; padding:8px 10px;">Hinweis: Dieses Limit gilt für die gesamte Freigabe (Einzeldownloads und ZIP-Downloads zusammen).</div>';
-    echo '</div>';
-    echo '</div>';
-    echo '</div>';
-
-    echo '<div class="panel panel-default">';
-    echo '<div class="panel-heading"><strong>Datei-Kontingente pro Datei (optional)</strong></div>';
-    echo '<div class="panel-body">';
-    echo '<p class="help-block">Zeilenweise via Mediapool-Picker wählen und Anzahl setzen. Ist das Kontingent erreicht, wird die Datei im Frontend nicht mehr zum Download angeboten.</p>';
-
-    $limitRows = is_array($defaultFormData['file_download_limit_rows']) ? $defaultFormData['file_download_limit_rows'] : [];
-
-    echo '<div id="klxm-file-limit-rows">';
-
-    foreach ($limitRows as $rowIndex => $limitRow) {
-        $medialistValue = is_array($limitRow) ? (string) ($limitRow['medialist'] ?? '') : '';
-        $maxValue = is_array($limitRow) ? (string) ($limitRow['max'] ?? '') : '';
-        $widgetId = (string) (97000 + (int) $rowIndex);
-
-        echo '<div class="row klxm-file-limit-row" data-row-index="' . (int) $rowIndex . '" style="margin-bottom:8px;">';
-        echo '<div class="col-sm-9">' . \rex_var_medialist::getWidget(
-            $widgetId,
-            'file_limit_medialist[' . $rowIndex . ']',
-            $medialistValue,
-            ['category' => $selectedCategoryId]
-        ) . '</div>';
-        echo '<div class="col-sm-2"><input class="form-control" type="number" min="1" step="1" name="file_limit_value[' . $rowIndex . ']" placeholder="Max" value="' . htmlspecialchars($maxValue) . '"></div>';
-        echo '<div class="col-sm-1"><button type="button" class="btn btn-default form-control klxm-file-limit-remove">-</button></div>';
-        echo '</div>';
-    }
-
-    echo '</div>';
-    echo '<button type="button" class="btn btn-default" id="klxm-file-limit-add">Zeile hinzufügen</button>';
-
-    echo '<template id="klxm-file-limit-template">';
-    echo '<div class="row klxm-file-limit-row" data-row-index="__INDEX__" style="margin-bottom:8px;">';
-    echo '<div class="col-sm-9">' . \rex_var_medialist::getWidget(
-        '97000__INDEX__',
-        'file_limit_medialist[__INDEX__]',
-        '',
-        ['category' => $selectedCategoryId]
-    ) . '</div>';
-    echo '<div class="col-sm-2"><input class="form-control" type="number" min="1" step="1" name="file_limit_value[__INDEX__]" placeholder="Max"></div>';
-    echo '<div class="col-sm-1"><button type="button" class="btn btn-default form-control klxm-file-limit-remove">-</button></div>';
-    echo '</div>';
-    echo '</template>';
-
-    echo '<p class="help-block">Hinweis: Wenn im Picker mehrere Dateien gewählt sind, gilt der Max-Wert für alle ausgewählten Dateien dieser Zeile.</p>';
-    echo '</div>';
-    echo '</div>';
-
-    echo '<div class="checkbox">';
-    echo '<label><input type="checkbox" name="allow_zip" value="1"' . ((bool) $defaultFormData['allow_zip'] ? ' checked' : '') . '> ZIP-Downloads erlauben (einzeln/ausgewaehlt/alle)</label>';
-    echo '</div>';
-
-    echo '<hr>';
-    echo '<h4>Anfrageformular fuer externe Besucher</h4>';
-    echo '<div class="checkbox">';
-    echo '<label><input type="checkbox" name="request_enabled" value="1"' . ((bool) $defaultFormData['request_enabled'] ? ' checked' : '') . '> Anfrageformular aktivieren</label>';
-    echo '</div>';
-
-    echo '<div class="form-group" style="max-width:320px;">';
-    echo '<label for="request_valid_days">Freigabelink gueltig (Tage)</label>';
-    echo '<input id="request_valid_days" class="form-control" type="number" min="1" max="60" name="request_valid_days" value="' . (int) $defaultFormData['request_valid_days'] . '">';
-    echo '<p class="help-block">Nach dem Formularversand wird ein persoenlicher Link per E-Mail verschickt, gueltig fuer diese Anzahl Tage.</p>';
-    echo '</div>';
-
-    echo '<div class="form-group">';
-    echo '<label for="request_intro_text">Hinweistext über dem Anfrageformular</label>';
-    echo '<textarea id="request_intro_text" class="form-control" name="request_intro_text" rows="2">' . htmlspecialchars((string) $defaultFormData['request_intro_text']) . '</textarea>';
-    echo '<p class="help-block">Kann pro Share überschrieben werden. Umlaute sind erlaubt.</p>';
-    echo '</div>';
-
-    echo '<div class="panel panel-default">';
-    echo '<div class="panel-heading"><strong>Formularfelder (zusetzlich zu E-Mail)</strong></div>';
-    echo '<div class="panel-body">';
-    echo '<p class="help-block">Typen: Text, Freitext, Checkbox, Select, Radio, Rating. Bei Select/Radio Optionen mit | trennen, z. B. Einkauf|Bauleitung|Geschaeftsfuehrung. Rating nutzt standardmäßig 1|2|3|4|5 Sterne.</p>';
-    echo '<div id="klxm-request-fields">';
-
-    $requestFieldRows = is_array($defaultFormData['request_fields']) ? $defaultFormData['request_fields'] : [];
-    if ($requestFieldRows === []) {
-        $requestFieldRows = [
-            ['key' => '', 'label' => '', 'type' => 'text', 'required' => '0', 'options' => ''],
-            ['key' => '', 'label' => '', 'type' => 'text', 'required' => '0', 'options' => ''],
-            ['key' => '', 'label' => '', 'type' => 'text', 'required' => '0', 'options' => ''],
-        ];
-    }
-
-    foreach ($requestFieldRows as $requestFieldRow) {
-        $rowKey = htmlspecialchars((string) ($requestFieldRow['key'] ?? ''));
-        $rowLabel = htmlspecialchars((string) ($requestFieldRow['label'] ?? ''));
-        $rowType = (string) ($requestFieldRow['type'] ?? 'text');
-        $rowRequired = (string) ($requestFieldRow['required'] ?? '0');
-        $rowOptions = htmlspecialchars((string) ($requestFieldRow['options'] ?? ''));
-
-        echo '<div class="row klxm-request-row" style="margin-bottom:8px;">';
-        echo '<div class="col-sm-2"><input class="form-control" type="text" name="request_field_key[]" placeholder="key z.B. firma" value="' . $rowKey . '"></div>';
-        echo '<div class="col-sm-3"><input class="form-control" type="text" name="request_field_label[]" placeholder="Label z.B. Firma" value="' . $rowLabel . '"></div>';
-        echo '<div class="col-sm-2">';
-        echo '<select class="form-control" name="request_field_type[]">';
-        echo '<option value="text"' . ($rowType === 'text' ? ' selected' : '') . '>Text</option>';
-        echo '<option value="textarea"' . ($rowType === 'textarea' ? ' selected' : '') . '>Freitext</option>';
-        echo '<option value="checkbox"' . ($rowType === 'checkbox' ? ' selected' : '') . '>Checkbox</option>';
-        echo '<option value="select"' . ($rowType === 'select' ? ' selected' : '') . '>Select</option>';
-        echo '<option value="radio"' . ($rowType === 'radio' ? ' selected' : '') . '>Radio</option>';
-        echo '<option value="rating"' . ($rowType === 'rating' ? ' selected' : '') . '>Rating (Sterne)</option>';
-        echo '</select>';
-        echo '</div>';
-        echo '<div class="col-sm-3"><input class="form-control" type="text" name="request_field_options[]" placeholder="Optionen fuer Select" value="' . $rowOptions . '"></div>';
-        echo '<div class="col-sm-1">';
-        echo '<select class="form-control" name="request_field_required[]">';
-        echo '<option value="0"' . ($rowRequired === '0' ? ' selected' : '') . '>Optional</option>';
-        echo '<option value="1"' . ($rowRequired === '1' ? ' selected' : '') . '>Pflicht</option>';
-        echo '</select>';
-        echo '</div>';
-        echo '<div class="col-sm-1"><button type="button" class="btn btn-default klxm-request-remove">-</button></div>';
-        echo '</div>';
-    }
-
-    echo '</div>';
-    echo '<button type="button" class="btn btn-default" id="klxm-request-add-row">Feld hinzufuegen</button>';
-    echo '</div>';
-    echo '</div>';
-
-    echo '<hr>';
-
+    $openSection(2, 'Dateien', $sourceMode === 'categorized' ? 'Jede Rubrik erscheint als eigener Abschnitt. Dateien über die Auswahl hinzufügen, mit den Pfeilen sortieren.' : ($sourceMode === 'manual' ? 'Dateien ankreuzen und optional einer Rubrik zuordnen (leer = „Allgemein“).' : ''), 'fa-files-o');
     if ($sourceMode === 'manual') {
-        echo '<h4>Dateien manuell gruppieren</h4>';
         echo '<p class="help-block">Datei ankreuzen und optional einen Rubriknamen vergeben. Leer = "Allgemein".</p>';
         echo '<div style="max-height:350px; overflow:auto; border:1px solid #ddd; padding:10px;">';
         $selectedManualFiles = is_array($defaultFormData['manual_files']) ? $defaultFormData['manual_files'] : [];
@@ -864,8 +751,6 @@ if ($selectedCategoryId <= 0) {
         }
         echo '</div>';
     } elseif ($sourceMode === 'categorized') {
-        echo '<h4>Kategorisierter Share</h4>';
-        echo '<p class="help-block">Jeder Repeater-Block ist eine Kategorie. Quelle pro Block: Medialist (inkl. Reihenfolge) oder komplette Medienpool-Kategorie. Reihenfolge aus dem Medialist wird übernommen.</p>';
 
         $categorizedGroupsData = is_array($defaultFormData['categorized_groups']) ? $defaultFormData['categorized_groups'] : [];
         if ($categorizedGroupsData === []) {
@@ -899,15 +784,15 @@ if ($selectedCategoryId <= 0) {
             echo '<div class="panel panel-default klxm-categorized-group" data-group-index="' . (int) $groupIndex . '">';
             echo '<div class="panel-body">';
             echo '<div class="row" style="margin-bottom:8px;">';
-            echo '<div class="col-sm-4"><label>Kategorie</label><input class="form-control" type="text" name="categorized_group_name[' . (int) $groupIndex . ']" placeholder="z.B. Angebote" value="' . $groupName . '"></div>';
-            echo '<div class="col-sm-3"><label>Quelle</label><select class="form-control klxm-categorized-source" name="categorized_group_source[' . (int) $groupIndex . ']"><option value="manual"' . ($groupSource === 'manual' ? ' selected' : '') . '>Medien auswählen (Medialist)</option><option value="media_category"' . ($groupSource === 'media_category' ? ' selected' : '') . '>Medienpool-Kategorie</option></select></div>';
+            echo '<div class="col-sm-4"><label>Rubrik</label><input class="form-control" type="text" name="categorized_group_name[' . (int) $groupIndex . ']" placeholder="z. B. Pressebilder (leer = „Dateien“)" value="' . $groupName . '"></div>';
+            echo '<div class="col-sm-3"><label>Quelle</label><select class="form-control klxm-categorized-source" name="categorized_group_source[' . (int) $groupIndex . ']"><option value="manual"' . ($groupSource === 'manual' ? ' selected' : '') . '>Dateien auswählen</option><option value="media_category"' . ($groupSource === 'media_category' ? ' selected' : '') . '>Ganze Medienkategorie</option></select></div>';
 
             $selectedCategoryOptions = $buildMediaCategoryOptionsSelected(rex_media_category::getRootCategories(false), $groupCategoryId);
-            echo '<div class="col-sm-4 klxm-categorized-category-block"' . ($groupSource === 'media_category' ? '' : ' style="display:none;"') . '><label>Medienpool-Kategorie</label><select class="form-control selectpicker" data-live-search="true" data-size="8" name="categorized_group_media_category_id[' . (int) $groupIndex . ']"><option value="0">Bitte wählen</option>' . $selectedCategoryOptions . '</select></div>';
-            echo '<div class="col-sm-1"><label>&nbsp;</label><button type="button" class="btn btn-default form-control klxm-categorized-remove">-</button></div>';
+            echo '<div class="col-sm-4 klxm-categorized-category-block"' . ($groupSource === 'media_category' ? '' : ' style="display:none;"') . '><label>Medienkategorie</label><select class="form-control selectpicker" data-live-search="true" data-size="8" name="categorized_group_media_category_id[' . (int) $groupIndex . ']"><option value="0">Bitte wählen</option>' . $selectedCategoryOptions . '</select></div>';
+            echo '<div class="col-sm-1"><label>&nbsp;</label><button type="button" class="btn btn-default form-control klxm-categorized-remove" title="Rubrik entfernen" aria-label="Rubrik entfernen"><i class="rex-icon fa-trash-o"></i></button></div>';
             echo '</div>';
             echo '<div class="klxm-categorized-manual-block"' . ($groupSource === 'media_category' ? ' style="display:none;"' : '') . '>';
-            echo '<label>Medien auswählen (inkl. Reihenfolge)</label>';
+            echo '<label>Dateien (Reihenfolge mit den Pfeilen)</label>';
             $groupMedialistValue = implode(',', $groupFiles);
             echo \rex_var_medialist::getWidget(
                 'klxm_categorized_manual_' . (int) $groupIndex,
@@ -915,50 +800,259 @@ if ($selectedCategoryId <= 0) {
                 $groupMedialistValue,
                 ['category' => $selectedCategoryId]
             );
-            echo '<p class="help-block">Mit den Pfeilen im Medialist die Reihenfolge festlegen. Frontend-Besucher können weiterhin A-Z/Z-A sortieren.</p>';
+            echo '<p class="help-block">Besucher können zusätzlich nach Name sortieren.</p>';
             echo '</div>';
             echo '</div>';
             echo '</div>';
         }
 
         echo '</div>';
-        echo '<button type="button" class="btn btn-default" id="klxm-categorized-add">Kategorie hinzufügen</button>';
+        echo '<button type="button" class="btn btn-default" id="klxm-categorized-add"><i class="rex-icon fa-plus"></i> Rubrik hinzufügen</button>';
         echo '<template id="klxm-categorized-template">';
         echo '<div class="panel panel-default klxm-categorized-group" data-group-index="__INDEX__">';
         echo '<div class="panel-body">';
         echo '<div class="row" style="margin-bottom:8px;">';
-        echo '<div class="col-sm-4"><label>Kategorie</label><input class="form-control" type="text" name="categorized_group_name[__INDEX__]" placeholder="z.B. Angebote"></div>';
-        echo '<div class="col-sm-3"><label>Quelle</label><select class="form-control klxm-categorized-source" name="categorized_group_source[__INDEX__]"><option value="manual">Medien auswählen (Medialist)</option><option value="media_category">Medienpool-Kategorie</option></select></div>';
-        echo '<div class="col-sm-4 klxm-categorized-category-block" style="display:none;"><label>Medienpool-Kategorie</label><select class="form-control selectpicker" data-live-search="true" data-size="8" name="categorized_group_media_category_id[__INDEX__]"><option value="0">Bitte wählen</option>' . $mediaCategoryOptionsHtml . '</select></div>';
-        echo '<div class="col-sm-1"><label>&nbsp;</label><button type="button" class="btn btn-default form-control klxm-categorized-remove">-</button></div>';
+        echo '<div class="col-sm-4"><label>Rubrik</label><input class="form-control" type="text" name="categorized_group_name[__INDEX__]" placeholder="z. B. Pressebilder (leer = „Dateien“)"></div>';
+        echo '<div class="col-sm-3"><label>Quelle</label><select class="form-control klxm-categorized-source" name="categorized_group_source[__INDEX__]"><option value="manual">Dateien auswählen</option><option value="media_category">Ganze Medienkategorie</option></select></div>';
+        echo '<div class="col-sm-4 klxm-categorized-category-block" style="display:none;"><label>Medienkategorie</label><select class="form-control selectpicker" data-live-search="true" data-size="8" name="categorized_group_media_category_id[__INDEX__]"><option value="0">Bitte wählen</option>' . $mediaCategoryOptionsHtml . '</select></div>';
+        echo '<div class="col-sm-1"><label>&nbsp;</label><button type="button" class="btn btn-default form-control klxm-categorized-remove" title="Rubrik entfernen" aria-label="Rubrik entfernen"><i class="rex-icon fa-trash-o"></i></button></div>';
         echo '</div>';
         echo '<div class="klxm-categorized-manual-block">';
-        echo '<label>Medien auswählen (inkl. Reihenfolge)</label>';
+        echo '<label>Dateien (Reihenfolge mit den Pfeilen)</label>';
         echo \rex_var_medialist::getWidget(
             'klxm_categorized_manual___INDEX__',
             'categorized_group_manual_medialist[__INDEX__]',
             '',
             ['category' => $selectedCategoryId]
         );
-        echo '<p class="help-block">Mit den Pfeilen im Medialist die Reihenfolge festlegen. Frontend-Besucher können weiterhin A-Z/Z-A sortieren.</p>';
+        echo '<p class="help-block">Besucher können zusätzlich nach Name sortieren.</p>';
         echo '</div>';
         echo '</div>';
         echo '</div>';
         echo '</template>';
     } else {
-        echo rex_view::info('Es werden automatisch alle Dateien aus der gewaehlten Medienpool-Kategorie gelistet.');
+        $categoryName = ($selectedCategory = rex_media_category::get($selectedCategoryId)) ? $selectedCategory->getName() : '';
+        echo '<p class="klxm-share-summary"><i class="rex-icon fa-folder" aria-hidden="true"></i> Alle Dateien aus <strong>' . htmlspecialchars($categoryName) . '</strong> – derzeit ' . count($mediaRows) . ' Datei(en). Neue Dateien in der Kategorie erscheinen automatisch.</p>';
+    }
+    $closeSection();
+
+    $openSection(3, 'Ausgabe auf der Website', 'Seite mit dem Modul „KLXM Restricted – Dateiablage“, auf der die Dateien erscheinen. Text drumherum pflegt ihr wie gewohnt auf der Seite.', 'fa-globe');
+
+    echo '<div class="row">';
+    echo '<div class="col-md-6">';
+    echo '<div class="form-group" data-share-mode-article="1">';
+    echo '<label for="article_id">Ausgabeseite <span class="klxm-share-required">Pflicht</span></label>';
+    echo \rex_var_link::getWidget(1, 'article_id', $selectedArticleId);
+    echo '</div>';
+    echo '</div>';
+    echo '<div class="col-md-6">';
+    echo '<div class="form-group">';
+    echo '<label for="share_title">Titel</label>';
+    echo '<input id="share_title" class="form-control" type="text" name="share_title" maxlength="191" value="' . htmlspecialchars((string) $defaultFormData['title']) . '">';
+    echo '</div>';
+    echo '</div>';
+    echo '</div>';
+
+    echo '<div class="form-group">';
+    echo '<label for="share_description">Beschreibung</label>';
+    echo '<textarea id="share_description" class="form-control" name="share_description" rows="3">' . htmlspecialchars((string) $defaultFormData['description']) . '</textarea>';
+    echo '</div>';
+
+    $closeSection();
+
+    $openSection(4, 'Zugriff und Grenzen', 'Alles optional. Leer = ohne Ablauf, ohne Passwort, ohne Limit.', 'fa-shield');
+    echo '<div class="row">';
+    echo '<div class="col-md-4">';
+    echo '<div class="form-group">';
+    echo '<label for="expires_at">Gültig bis</label>';
+    echo '<input id="expires_at" class="form-control" type="datetime-local" name="expires_at" value="' . htmlspecialchars($expiresInputValue) . '">';
+    echo '</div>';
+    echo '</div>';
+
+    echo '<div class="col-md-4">';
+    echo '<div class="form-group">';
+    echo '<label for="share_password">Passwort</label>';
+    echo '<input id="share_password" class="form-control" type="text" name="share_password">';
+    if ($isEditMode) {
+        echo '<div class="checkbox" style="margin-top:8px;"><label><input type="checkbox" name="clear_password" value="1"> Vorhandenes Passwort entfernen</label></div>';
+        echo '<p class="help-block">Leer lassen = vorhandenes Passwort bleibt unverändert.</p>';
+    }
+    echo '</div>';
+    echo '</div>';
+
+    echo '<div class="col-md-4">';
+    echo '<div class="form-group">';
+    echo '<label for="max_downloads">Downloads insgesamt</label>';
+    echo '<input id="max_downloads" class="form-control" type="number" min="0" step="1" name="max_downloads" placeholder="0 = unbegrenzt" value="' . htmlspecialchars((string) $defaultFormData['max_downloads']) . '">';
+    echo '<p class="help-block">Für die ganze Freigabe, Einzel- und ZIP-Downloads zusammen. 0 = unbegrenzt.</p>';
+    echo '</div>';
+    echo '</div>';
+    echo '</div>';
+
+    echo '<div class="panel panel-default">';
+    echo '<div class="panel-heading"><strong>Kontingent je Datei</strong></div>';
+    echo '<div class="panel-body">';
+    echo '<p class="help-block">Zeilenweise via Mediapool-Picker wählen und Anzahl setzen. Ist das Kontingent erreicht, wird die Datei im Frontend nicht mehr zum Download angeboten.</p>';
+
+    $limitRows = is_array($defaultFormData['file_download_limit_rows']) ? $defaultFormData['file_download_limit_rows'] : [];
+
+    echo '<div id="klxm-file-limit-rows">';
+
+    foreach ($limitRows as $rowIndex => $limitRow) {
+        $medialistValue = is_array($limitRow) ? (string) ($limitRow['medialist'] ?? '') : '';
+        $maxValue = is_array($limitRow) ? (string) ($limitRow['max'] ?? '') : '';
+        $widgetId = (string) (97000 + (int) $rowIndex);
+
+        echo '<div class="row klxm-file-limit-row" data-row-index="' . (int) $rowIndex . '" style="margin-bottom:8px;">';
+        echo '<div class="col-sm-9">' . \rex_var_medialist::getWidget(
+            $widgetId,
+            'file_limit_medialist[' . $rowIndex . ']',
+            $medialistValue,
+            ['category' => $selectedCategoryId]
+        ) . '</div>';
+        echo '<div class="col-sm-2"><input class="form-control" type="number" min="1" step="1" name="file_limit_value[' . $rowIndex . ']" placeholder="Max" value="' . htmlspecialchars($maxValue) . '"></div>';
+        echo '<div class="col-sm-1"><button type="button" class="btn btn-default form-control klxm-file-limit-remove" title="Zeile entfernen" aria-label="Zeile entfernen"><i class="rex-icon fa-trash-o"></i></button></div>';
+        echo '</div>';
     }
 
+    echo '</div>';
+    echo '<button type="button" class="btn btn-default" id="klxm-file-limit-add">Zeile hinzufügen</button>';
+
+    echo '<template id="klxm-file-limit-template">';
+    echo '<div class="row klxm-file-limit-row" data-row-index="__INDEX__" style="margin-bottom:8px;">';
+    echo '<div class="col-sm-9">' . \rex_var_medialist::getWidget(
+        '97000__INDEX__',
+        'file_limit_medialist[__INDEX__]',
+        '',
+        ['category' => $selectedCategoryId]
+    ) . '</div>';
+    echo '<div class="col-sm-2"><input class="form-control" type="number" min="1" step="1" name="file_limit_value[__INDEX__]" placeholder="Max"></div>';
+    echo '<div class="col-sm-1"><button type="button" class="btn btn-default form-control klxm-file-limit-remove" title="Zeile entfernen" aria-label="Zeile entfernen"><i class="rex-icon fa-trash-o"></i></button></div>';
+    echo '</div>';
+    echo '</template>';
+
+    echo '<p class="help-block">Hinweis: Wenn im Picker mehrere Dateien gewählt sind, gilt der Max-Wert für alle ausgewählten Dateien dieser Zeile.</p>';
+    echo '</div>';
+    echo '</div>';
+
+    echo '<div class="checkbox">';
+    echo '<label><input type="checkbox" name="allow_zip" value="1"' . ((bool) $defaultFormData['allow_zip'] ? ' checked' : '') . '> ZIP-Downloads anbieten (alle, ausgewählte oder einzelne Dateien als ZIP)</label>';
+    echo '</div>';
+
+    $closeSection();
+
+    $openSection(5, 'Rechtliches', 'Optional. Links unter der Freigabe und dem Anfrageformular – z. B. für Kunden, Partner oder Presse. Seite wählen oder Adresse eintragen; die Adresse hat Vorrang.', 'fa-balance-scale');
+    $legalWidgetId = 11;
+    foreach (['imprint' => 'Impressum', 'privacy' => 'Datenschutzerklärung', 'terms' => 'AGB / Nutzungsbedingungen'] as $legalKey => $legalLabel) {
+        $legalValue = (string) $defaultFormData['legal_' . $legalKey];
+        $legalArticleId = 1 === preg_match('~^redaxo://(\d+)$~', $legalValue, $legalMatch) ? (int) $legalMatch[1] : 0;
+        $legalUrlValue = $legalArticleId > 0 ? '' : $legalValue;
+        echo '<div class="row">';
+        echo '<div class="col-md-6"><div class="form-group"><label>' . $legalLabel . ' – Seite</label>' . \rex_var_link::getWidget($legalWidgetId++, 'legal_' . $legalKey . '_article', $legalArticleId) . '</div></div>';
+        echo '<div class="col-md-6"><div class="form-group"><label for="legal_' . $legalKey . '_url">… oder Adresse</label><input id="legal_' . $legalKey . '_url" class="form-control" type="text" name="legal_' . $legalKey . '_url" placeholder="https://…" value="' . htmlspecialchars($legalUrlValue) . '"></div></div>';
+        echo '</div>';
+    }
+    echo '<div class="checkbox">';
+    echo '<label><input type="checkbox" name="legal_terms_required" value="1"' . ((bool) $defaultFormData['legal_terms_required'] ? ' checked' : '') . '> AGB vor dem Zugriff bestätigen lassen (einmal je Sitzung, gilt auch für Downloads)</label>';
+    echo '</div>';
+
+    $closeSection();
+
+    $openSection(6, 'Anfrageformular', 'Wer die Seite ohne Freigabelink öffnet, kann hier eine Freigabe anfordern und bekommt einen persönlichen Link per E-Mail.', 'fa-envelope-o');
+    echo '<div class="checkbox">';
+    echo '<label><input type="checkbox" name="request_enabled" value="1"' . ((bool) $defaultFormData['request_enabled'] ? ' checked' : '') . '> Anfrageformular anbieten</label>';
+    echo '</div>';
+
+    echo '<div class="form-group" style="max-width:320px;">';
+    echo '<label for="request_valid_days">Persönlicher Link gültig (Tage)</label>';
+    echo '<input id="request_valid_days" class="form-control" type="number" min="1" max="60" name="request_valid_days" value="' . (int) $defaultFormData['request_valid_days'] . '">';
+    echo '<p class="help-block">So lange gilt der Link, den Anfragende per E-Mail bekommen.</p>';
+    echo '</div>';
+
+    echo '<div class="form-group">';
+    echo '<label for="request_intro_text">Hinweistext über dem Anfrageformular</label>';
+    echo '<textarea id="request_intro_text" class="form-control" name="request_intro_text" rows="2">' . htmlspecialchars((string) $defaultFormData['request_intro_text']) . '</textarea>';
+    echo '';
+    echo '</div>';
+
+    echo '<div class="panel panel-default">';
+    echo '<div class="panel-heading"><strong>Zusätzliche Felder</strong> <small class="text-muted">– E-Mail ist immer dabei</small></div>';
+    echo '<div class="panel-body">';
+    echo '<p class="help-block">Je Feld: Schlüssel (intern), Beschriftung, Typ und Pflicht. Bei Auswahl und Optionen die Werte mit | trennen, z. B. Einkauf|Bauleitung|Geschäftsführung. Bewertung nutzt 1 bis 5 Sterne.</p>';
+    echo '<div id="klxm-request-fields">';
+
+    $requestFieldRows = is_array($defaultFormData['request_fields']) ? $defaultFormData['request_fields'] : [];
+    if ($requestFieldRows === []) {
+        $requestFieldRows = [
+            ['key' => '', 'label' => '', 'type' => 'text', 'required' => '0', 'options' => ''],
+            ['key' => '', 'label' => '', 'type' => 'text', 'required' => '0', 'options' => ''],
+            ['key' => '', 'label' => '', 'type' => 'text', 'required' => '0', 'options' => ''],
+        ];
+    }
+
+    foreach ($requestFieldRows as $requestFieldRow) {
+        $rowKey = htmlspecialchars((string) ($requestFieldRow['key'] ?? ''));
+        $rowLabel = htmlspecialchars((string) ($requestFieldRow['label'] ?? ''));
+        $rowType = (string) ($requestFieldRow['type'] ?? 'text');
+        $rowRequired = (string) ($requestFieldRow['required'] ?? '0');
+        $rowOptions = htmlspecialchars((string) ($requestFieldRow['options'] ?? ''));
+
+        echo '<div class="row klxm-request-row" style="margin-bottom:8px;">';
+        echo '<div class="col-sm-2"><input class="form-control" type="text" name="request_field_key[]" placeholder="Schlüssel, z. B. firma" value="' . $rowKey . '"></div>';
+        echo '<div class="col-sm-3"><input class="form-control" type="text" name="request_field_label[]" placeholder="Beschriftung, z. B. Firma" value="' . $rowLabel . '"></div>';
+        echo '<div class="col-sm-2">';
+        echo '<select class="form-control" name="request_field_type[]">';
+        echo '<option value="text"' . ($rowType === 'text' ? ' selected' : '') . '>Text</option>';
+        echo '<option value="textarea"' . ($rowType === 'textarea' ? ' selected' : '') . '>Freitext</option>';
+        echo '<option value="checkbox"' . ($rowType === 'checkbox' ? ' selected' : '') . '>Checkbox</option>';
+        echo '<option value="select"' . ($rowType === 'select' ? ' selected' : '') . '>Select</option>';
+        echo '<option value="radio"' . ($rowType === 'radio' ? ' selected' : '') . '>Radio</option>';
+        echo '<option value="rating"' . ($rowType === 'rating' ? ' selected' : '') . '>Rating (Sterne)</option>';
+        echo '</select>';
+        echo '</div>';
+        echo '<div class="col-sm-2"><input class="form-control" type="text" name="request_field_options[]" placeholder="Werte für Auswahl/Optionen" value="' . $rowOptions . '"></div>';
+        echo '<div class="col-sm-2">';
+        echo '<select class="form-control" name="request_field_required[]">';
+        echo '<option value="0"' . ($rowRequired === '0' ? ' selected' : '') . '>Optional</option>';
+        echo '<option value="1"' . ($rowRequired === '1' ? ' selected' : '') . '>Pflicht</option>';
+        echo '</select>';
+        echo '</div>';
+        echo '<div class="col-sm-1"><button type="button" class="btn btn-default klxm-request-remove" title="Feld entfernen" aria-label="Feld entfernen"><i class="rex-icon fa-trash-o"></i></button></div>';
+        echo '</div>';
+    }
+
+    echo '</div>';
+    echo '<button type="button" class="btn btn-default" id="klxm-request-add-row"><i class="rex-icon fa-plus"></i> Feld hinzufügen</button>';
+    echo '</div>';
+    echo '</div>';
+
+    $closeSection();
+
     echo '<div style="margin-top:15px;">';
-    echo '<button type="submit" class="btn btn-primary">' . ($isEditMode ? 'Dateifreigabe aktualisieren' : 'Dateifreigabe erstellen') . '</button>';
+    echo '<div class="klxm-share-actions">';
+    echo '<button type="submit" class="btn btn-save">' . ($isEditMode ? 'Änderungen speichern' : 'Freigabe erstellen') . '</button>';
+    echo ' <a class="btn btn-default" href="' . $listUrl . '">Abbrechen</a>';
+    echo '</div>';
     echo '</div>';
     echo '</form>';
 }
 
 echo '</div>';
-echo '</div>';
 }
 
+// Während des Bearbeitens nur das Formular zeigen – die Liste ist einen Klick entfernt („Zur Liste“)
+if ($createdShareUrl !== '') {
+    echo '<section class="panel panel-success klxm-share-created">';
+    echo '<header class="panel-heading"><h3 class="panel-title"><i class="rex-icon fa-check" aria-hidden="true"></i> Freigabe erstellt</h3></header>';
+    echo '<div class="panel-body">';
+    echo '<label for="klxm-created-link">Freigabelink – an die Empfänger weitergeben</label>';
+    echo '<div class="input-group"><input id="klxm-created-link" class="form-control" type="text" readonly value="' . htmlspecialchars($createdShareUrl) . '" onfocus="this.select()">';
+    echo '<span class="input-group-btn"><button type="button" class="btn btn-primary klxm-copy-share-link" data-link="' . htmlspecialchars($createdShareUrl) . '"><i class="rex-icon fa-clipboard" aria-hidden="true"></i> Link kopieren</button>';
+    echo '<a class="btn btn-default" href="' . htmlspecialchars($createdShareUrl) . '" target="_blank" rel="noopener"><i class="rex-icon fa-external-link" aria-hidden="true"></i> Öffnen</a></span></div>';
+    echo '</div></section>';
+}
+
+if (!$showForm) {
 echo '<div class="panel panel-default">';
 echo '<div class="panel-heading clearfix">';
 echo '<h3 class="panel-title pull-left" style="margin-top:8px;">Bestehende Dateifreigaben</h3>';
@@ -1104,3 +1198,4 @@ if ($shares === []) {
 
 echo '</div>';
 echo '</div>';
+}

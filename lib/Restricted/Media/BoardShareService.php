@@ -131,6 +131,212 @@ class BoardShareService
         return $rows[0];
     }
 
+    /** ID der Freigabe zu einem (frisch erzeugten) Token, 0 wenn unbekannt */
+    public static function idForToken(string $token): int
+    {
+        return (int) (self::findByToken($token)['id'] ?? 0);
+    }
+
+    /**
+     * Rechtliches je Freigabe speichern: Impressum, Datenschutz, AGB als Artikel (redaxo://ID) oder Adresse,
+     * dazu ob die AGB vor dem Zugriff bestätigt werden müssen.
+     *
+     * @param array{imprint?: string, privacy?: string, terms?: string, terms_required?: bool} $legal
+     */
+    public static function saveLegal(int $shareId, array $legal): void
+    {
+        if ($shareId <= 0) {
+            return;
+        }
+        $terms = self::normalizeLegalTarget((string) ($legal['terms'] ?? ''));
+        $sql = rex_sql::factory();
+        $sql->setTable(rex::getTable('klxm_restricted_file_share'));
+        $sql->setWhere('id = :id', ['id' => $shareId]);
+        $sql->setValue('legal_imprint', self::normalizeLegalTarget((string) ($legal['imprint'] ?? '')));
+        $sql->setValue('legal_privacy', self::normalizeLegalTarget((string) ($legal['privacy'] ?? '')));
+        $sql->setValue('legal_terms', $terms);
+        // Bestätigung nur mit hinterlegten AGB sinnvoll
+        $sql->setValue('legal_terms_required', '' !== $terms && (bool) ($legal['terms_required'] ?? false) ? 1 : 0);
+        $sql->update();
+    }
+
+    /** Artikel-ID → redaxo://ID, Adresse nur http(s) oder relativ; sonst leer */
+    public static function normalizeLegalTarget(string $value): string
+    {
+        $value = trim($value);
+        if ('' === $value) {
+            return '';
+        }
+        if (ctype_digit($value)) {
+            return (int) $value > 0 && rex_article::get((int) $value) ? 'redaxo://' . (int) $value : '';
+        }
+        if (1 === preg_match('~^redaxo://(\d+)$~', $value, $m)) {
+            return rex_article::get((int) $m[1]) ? 'redaxo://' . (int) $m[1] : '';
+        }
+        if (1 === preg_match('~^(https?://|/)[^\s"<>]{1,250}$~i', $value)) {
+            return $value;
+        }
+
+        return '';
+    }
+
+    /**
+     * Links für den Fuß der Freigabe-Seite
+     *
+     * @param array<string, mixed> $share
+     * @return list<array{key: string, label: string, url: string}>
+     */
+    public static function legalLinks(array $share): array
+    {
+        $labels = ['imprint' => 'Impressum', 'privacy' => 'Datenschutz', 'terms' => 'AGB'];
+        $links = [];
+        foreach ($labels as $key => $label) {
+            $target = trim((string) ($share['legal_' . $key] ?? ''));
+            if ('' === $target) {
+                continue;
+            }
+            if (1 === preg_match('~^redaxo://(\d+)$~', $target, $m)) {
+                $article = rex_article::get((int) $m[1]);
+                if (!$article) {
+                    continue;
+                }
+                $target = html_entity_decode((string) rex_getUrl((int) $m[1]), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            }
+            $links[] = ['key' => $key, 'label' => $label, 'url' => $target];
+        }
+
+        return $links;
+    }
+
+    /** @param array<string, mixed> $share */
+    public static function requiresTermsAcceptance(array $share): bool
+    {
+        return (int) ($share['legal_terms_required'] ?? 0) === 1 && '' !== trim((string) ($share['legal_terms'] ?? ''));
+    }
+
+    /** @param array<string, mixed> $share */
+    private static function hasAcceptedTerms(array $share): bool
+    {
+        if (!self::requiresTermsAcceptance($share) || self::isRedaxoUserLoggedIn()) {
+            return true;
+        }
+        rex_login::startSession();
+
+        return rex_session(self::termsSessionKey($share), 'int', 0) === 1;
+    }
+
+    /** @param array<string, mixed> $share */
+    private static function termsSessionKey(array $share): string
+    {
+        return 'klxm_restricted_file_share_terms_' . (int) ($share['id'] ?? 0);
+    }
+
+    /** @param array<string, mixed> $share */
+    private static function renderLegalFooter(array $share): string
+    {
+        $links = self::legalLinks($share);
+        if ([] === $links) {
+            return '';
+        }
+        $items = array_map(static fn (array $l): string => '<li><a href="' . htmlspecialchars($l['url']) . '">' . htmlspecialchars($l['label']) . '</a></li>', $links);
+
+        return '<nav class="klxm-share-legal uk-margin-top" aria-label="Rechtliches"><ul class="uk-subnav uk-subnav-divider uk-flex-center uk-text-small">' . implode('', $items) . '</ul></nav>';
+    }
+
+    /** @param array<string, mixed> $share */
+    private static function renderTermsForm(array $share, string $token, string $error): string
+    {
+        $branding = self::getShareBranding();
+        $action = self::buildCurrentShareUrl($token, []);
+        $termsUrl = '';
+        foreach (self::legalLinks($share) as $link) {
+            if ('terms' === $link['key']) {
+                $termsUrl = $link['url'];
+            }
+        }
+
+        $html = self::renderShareBaseStyles($branding['accent']);
+        $html .= '<div class="uk-section uk-section-small"><div class="uk-container"><div class="uk-card uk-card-default uk-card-body">';
+        $html .= self::renderShareBrandingHeader($branding);
+        $html .= '<h3>Nutzungsbedingungen</h3>';
+        $html .= '<p>Bitte bestätigen Sie die Allgemeinen Geschäftsbedingungen, um die Dateien anzuzeigen und herunterzuladen.</p>';
+        if ($error !== '') {
+            $html .= '<div class="uk-alert-danger" uk-alert>' . htmlspecialchars($error) . '</div>';
+        }
+        $html .= '<form method="post" action="' . htmlspecialchars($action) . '">';
+        $html .= '<input type="hidden" name="klxm_board_share_terms_submit" value="1">';
+        $html .= '<div class="uk-margin"><label><input class="uk-checkbox" type="checkbox" name="klxm_board_share_terms_accept" value="1" required> Ich habe die <a href="' . htmlspecialchars($termsUrl) . '" target="_blank" rel="noopener">AGB</a> gelesen und akzeptiere sie.</label></div>';
+        $html .= '<button type="submit" class="uk-button uk-button-primary">Weiter zu den Dateien</button>';
+        $html .= '</form></div></div></div>';
+
+        return $html . self::renderLegalFooter($share);
+    }
+
+    /**
+     * Dateien einer Freigabe (wie im Frontend aufgelöst)
+     *
+     * @param array<string, mixed> $share
+     * @return list<string>
+     */
+    public static function filesOfShare(array $share): array
+    {
+        return self::collectAllowedFilenames($share);
+    }
+
+    /** @var array<string, list<array{id: int, title: string}>>|null */
+    private static ?array $activeShareIndex = null;
+
+    /**
+     * Aktive, nicht abgelaufene Freigaben je Datei (ein Durchlauf für viele Dateien, z. B. Schilder in mediaplace)
+     *
+     * @return array<string, list<array{id: int, title: string}>>
+     */
+    public static function activeSharesByFile(): array
+    {
+        if (self::$activeShareIndex !== null) {
+            return self::$activeShareIndex;
+        }
+        $index = [];
+        foreach (self::getShares() as $share) {
+            if ((int) ($share['status'] ?? 0) !== 1 || self::isExpired($share)) {
+                continue;
+            }
+            $entry = ['id' => (int) $share['id'], 'title' => trim((string) ($share['title'] ?? '')) !== '' ? (string) $share['title'] : 'Freigabe #' . (int) $share['id']];
+            foreach (self::collectAllowedFilenames($share) as $filename) {
+                $index[$filename][] = $entry;
+            }
+        }
+
+        return self::$activeShareIndex = $index;
+    }
+
+    /**
+     * Freigaben, die eine Datei enthalten – mit Downloads dieser Datei und insgesamt (für mediaplace)
+     *
+     * @return list<array{id: int, title: string, active: bool, expired: bool, downloads_file: int, downloads_total: int}>
+     */
+    public static function sharesForFile(string $filename): array
+    {
+        $out = [];
+        foreach (self::getShares() as $share) {
+            if (!in_array($filename, self::collectAllowedFilenames($share), true)) {
+                continue;
+            }
+            $shareId = (int) $share['id'];
+            $counts = self::getPerFileDownloadCountMap($shareId);
+            $out[] = [
+                'id' => $shareId,
+                'title' => trim((string) ($share['title'] ?? '')) !== '' ? (string) $share['title'] : 'Freigabe #' . $shareId,
+                'active' => (int) ($share['status'] ?? 0) === 1,
+                'expired' => self::isExpired($share),
+                'downloads_file' => (int) ($counts[$filename] ?? 0),
+                'downloads_total' => array_sum($counts),
+            ];
+        }
+
+        return $out;
+    }
+
     /**
      * @param string[] $manualFiles
      * @param array<string, string> $manualGroups
@@ -272,6 +478,10 @@ class BoardShareService
             self::sendText('Kein Zugriff auf diese Freigabe.', rex_response::HTTP_FORBIDDEN);
         }
 
+        if (!self::hasAcceptedTerms($share)) {
+            self::sendText('Bitte zuerst die AGB auf der Freigabe-Seite bestätigen.', rex_response::HTTP_FORBIDDEN);
+        }
+
         if ($downloadMode === 'file') {
             $filename = trim(rex_request::post('file', 'string', rex_request::get('file', 'string', '')));
             if ($filename === '') {
@@ -371,7 +581,21 @@ class BoardShareService
         self::sendText('Unbekannter Download-Modus.', rex_response::HTTP_BAD_REQUEST);
     }
 
+    /** Freigabe, deren Ausgabe gerade entsteht – für den Fuß mit Impressum, Datenschutz und AGB */
+    private static ?array $renderedShare = null;
+
     public static function renderForCurrentArticle(?int $forcedShareId = null): string
+    {
+        self::$renderedShare = null;
+        $html = self::renderShareForCurrentArticle($forcedShareId);
+        if ('' === $html || self::$renderedShare === null || str_contains($html, 'klxm-share-legal')) {
+            return $html;
+        }
+
+        return $html . self::renderLegalFooter(self::$renderedShare);
+    }
+
+    private static function renderShareForCurrentArticle(?int $forcedShareId = null): string
     {
         $articleId = rex_article::getCurrentId();
         if ($articleId <= 0) {
@@ -399,6 +623,7 @@ class BoardShareService
             }
             return '';
         }
+        self::$renderedShare = $share;
 
         if (self::isRedaxoUserLoggedIn()) {
             $filesByGroup = self::getDisplayGroups($share);
@@ -456,6 +681,22 @@ class BoardShareService
 
         if ($requiresPassword && !$passwordUnlocked) {
             return self::renderPasswordForm($token, $passwordError);
+        }
+
+        // AGB bestätigen (je Freigabe optional), gilt für die Sitzung
+        self::$renderedShare = $shareFromToken;
+        if (!self::hasAcceptedTerms($shareFromToken)) {
+            $termsError = '';
+            if (rex_request::post('klxm_board_share_terms_submit', 'int', 0) === 1) {
+                if (rex_request::post('klxm_board_share_terms_accept', 'int', 0) === 1) {
+                    rex_set_session(self::termsSessionKey($shareFromToken), 1);
+                } else {
+                    $termsError = 'Bitte bestätigen Sie die AGB.';
+                }
+            }
+            if (!self::hasAcceptedTerms($shareFromToken)) {
+                return self::renderTermsForm($shareFromToken, $token, $termsError);
+            }
         }
 
         $filesByGroup = self::getDisplayGroups($shareFromToken);

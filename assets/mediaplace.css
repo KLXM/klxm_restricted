@@ -1,0 +1,9 @@
+/* Freigaben im Detailfenster von mediaplace */
+#mp-overlay .klxm-restricted-mp-list { list-style: none; margin: 0 0 8px; padding: 0; font-size: 13px; }
+#mp-overlay .klxm-restricted-mp-list li { padding: 4px 0; border-bottom: 1px solid var(--mp-border, rgba(0, 0, 0, .08)); }
+#mp-overlay .klxm-restricted-mp-list li:last-child { border-bottom: 0; }
+#mp-overlay .klxm-restricted-mp-meta, #mp-overlay .klxm-restricted-mp-empty { color: var(--mp-text-muted, #6c757d); font-size: 12px; }
+#mp-overlay .klxm-restricted-mp-empty { margin: 0 0 8px; }
+#mp-overlay .klxm-restricted-mp .mp-video-tool { white-space: nowrap; }
+#mp-overlay .klxm-restricted-mp-meta { display: block; }
+#mp-overlay .klxm-restricted-mp-protected { margin: 0 0 8px; font-size: 13px; color: #92400e; }

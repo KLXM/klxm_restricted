@@ -71,8 +71,40 @@ Typischer Ablauf:
     - Ablaufdatum
     - Download-Limit
     - ZIP erlauben
-5. Optional Anfrageformular aktivieren.
-6. Speichern und Link testen.
+5. Optional **Rechtliches** hinterlegen: Impressum, Datenschutzerklärung, AGB (Seite wählen oder Adresse eintragen).
+6. Optional Anfrageformular aktivieren.
+7. Speichern und Link testen.
+
+### Direkt aus mediaplace
+
+Ist mediaplace installiert, geht es schneller:
+
+- **Mehrere Dateien teilen:** In mediaplace die Auswahl einschalten (Kästchen über den Dateien), Dateien anklicken und
+  unten **Freigabe erstellen** wählen. Die Freigabe öffnet sich in einem neuen Tab, die Dateien sind schon eingetragen –
+  auch aus verschiedenen Kategorien. Noch Seite und Optionen wählen, speichern.
+- **Eine Datei:** Im Detailfenster einer Datei steht unter **Freigaben**, in welchen Freigaben sie steckt, ob diese aktiv
+  oder abgelaufen sind und wie oft die Datei dort geladen wurde. Ein Klick auf den Namen öffnet die Freigabe.
+  **Freigabe erstellen** legt eine neue Freigabe nur für diese Datei an.
+
+### Impressum, Datenschutz und AGB
+
+Teilt ihr Dateien mit Kunden, Partnern oder der Presse, gehören oft Impressum und Nutzungsbedingungen dazu. Je Freigabe
+lassen sich hinterlegen:
+
+- **Impressum**, **Datenschutzerklärung**, **AGB / Nutzungsbedingungen** – jeweils eine Seite der Website oder eine
+  Adresse. Die Links stehen unter der Freigabe und unter dem Anfrageformular.
+- **AGB vor dem Zugriff bestätigen lassen:** Besucher sehen die Dateien erst, wenn sie die AGB akzeptiert haben. Das gilt
+  einmal je Sitzung und auch für Downloads.
+
+Bleibt alles leer, erscheint nichts davon.
+
+### Geschützt oder frei? In mediaplace sichtbar
+
+- Ein **Schloss** am Kategorienamen und an Dateien heißt: nur für bestimmte Rollen (Tooltip zeigt welche).
+- Ein **Teilen-Symbol** heißt: Die Datei steckt in einer aktiven Freigabe.
+- Im Detailfenster steht unter **Zugriff**, für wen die Datei freigegeben ist und von welcher Kategorie der Schutz kommt.
+
+Achtung beim Verschieben: Landet eine geschützte Datei in einer Kategorie ohne Schloss, ist sie frei zugänglich.
 
 ## 2. Kategoriefreigaben und Matrix
 

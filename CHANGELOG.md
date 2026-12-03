@@ -4,6 +4,24 @@ Alle nennenswerten Änderungen an diesem Addon werden in dieser Datei dokumentie
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-03
+
+### Neu
+- **mediaplace** (ab 3.7): Bei Mehrfachauswahl „Freigabe erstellen“ – die Freigabe-Seite öffnet sich mit den gewählten Dateien (auch aus verschiedenen Kategorien). Im Detailfenster einer Datei: in welchen Freigaben sie steckt, Status und Downloads, dazu „Freigabe erstellen“ für die Datei.
+- **Rechtliches je Freigabe:** Impressum, Datenschutzerklärung und AGB als Seite oder Adresse; Links im Fuß von Freigabe, Anfrageformular und Passwort-Abfrage.
+- **AGB-Bestätigung** (optional je Freigabe): Dateien erst nach Akzeptieren der AGB, einmal je Sitzung; gilt auch für direkte Download-Aufrufe.
+- Neue Freigabe mit vorausgewählten Dateien per `func=new_share&files=a.pdf,b.jpg`.
+- `BoardShareService::sharesForFile()`, `filesOfShare()`, `saveLegal()`, `legalLinks()`.
+- `update.php` ergänzt neue Spalten bei bestehenden Installationen.
+- **Schutz in mediaplace sichtbar:** Schloss an geschützten Medienkategorien und Dateien, Teilen-Symbol an Dateien in aktiven Freigaben; im Detailfenster „Zugriff“ mit Rollen und Herkunft der Regel.
+- **Direktzugriff auf `/media/` schützen** (Einstellung, Apache): Regel nur für geschützte Dateien in `media/.htaccess`, automatisch aktuell bei Matrix- und Medienänderungen; Media-Manager-Typ `klxm_restricted_file`. nginx-Beispiel im README.
+
+### Geändert
+- **Formular „Dateiablage teilen“ neu aufgebaut:** nummerierte Schritte (Quelle, Dateien, Ausgabe, Zugriff, Rechtliches, Anfrageformular), Quelle als Auswahlkarten, Speichern-Leiste bleibt sichtbar, verständlichere Texte. Nach dem Anlegen: Link mit „Kopieren“ und „Öffnen“ statt erneut des Formulars (keine doppelten Freigaben). Rubrik ohne Namen heißt „Dateien“ statt verworfen zu werden.
+- README und Redakteurs-Handbuch neu, mit Screenshots (Branch `assets`).
+- Überflüssige `use`-Anweisungen in `rex_api_klxm_restricted_matrix_update` entfernt (PHP-Warnungen).
+- Installer-Workflow bündelt die Composer-Pakete (WebAuthn für Passkeys) im Release.
+
 ## [2.0.0] - 2026-07-27
 
 ### Neu

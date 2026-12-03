@@ -2,9 +2,6 @@
 
 declare(strict_types=1);
 
-use rex_api_function;
-use rex_sql;
-use rex_response;
 
 /**
  * Handle async matrix updates (assign/remove role from item).
@@ -48,6 +45,12 @@ class rex_api_klxm_restricted_matrix_update extends rex_api_function
         } else {
             // Remove: Delete
             $sql->setQuery("DELETE FROM $table WHERE item_type = ? AND item_id = ? AND role_id = ?", [$itemType, $itemId, $roleId]);
+        }
+
+        // Geschützte Medienkategorie geändert: Liste für den Direktzugriff auf /media/ neu schreiben
+        if ($itemType === 'media_category' && \KLXM\Restricted\Media\DirectAccessGuard::isEnabled()) {
+            \KLXM\Restricted\PermissionManager::resetCache();
+            \KLXM\Restricted\Media\DirectAccessGuard::sync();
         }
 
         rex_response::sendJson(['status' => true]);
