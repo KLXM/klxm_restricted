@@ -54,7 +54,7 @@ class ArticleSidebar
 
         $roleLabels = self::getRoleLabels($activeRoles);
 
-        $matrixUrl = rex_url::backendController(['page' => 'klxm_restricted/matrix']);
+        $matrixUrl = rex_url::backendController(['page' => 'klxm_restricted/access/matrix']);
 
         if ($activeRoles === []) {
             $body = '<p class="text-muted" style="margin-bottom:8px"><i class="fa fa-globe"></i> '

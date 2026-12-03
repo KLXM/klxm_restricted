@@ -16,6 +16,8 @@ Alle nennenswerten Änderungen an diesem Addon werden in dieser Datei dokumentie
 - **Teilen nur aus geschützten Ordnern** – immer, ohne Ausnahme. Dateien aus ungeschützten Ordnern werden beim Schnell-Teilen nicht übernommen, Freigaben mit ihnen lassen sich nicht speichern, im Detailfenster von mediaplace steht ein Hinweis statt der Knöpfe. Die Ordnerauswahl der Freigabe warnt bei ungeschützten Ordnern.
 - „Nur nicht Angemeldete“ gilt nicht mehr als Schutz (Besucher ohne Anmeldung kommen an die Dateien).
 
+- **Backend neu gegliedert (nach Vorbild von upkeep):** *Übersicht* mit Kacheln und Hinweisen; *Dateien teilen* (Freigaben, Statistik und Anfragen, Schnell teilen); *Geschützte Ordner*; *Zugriff* (Rechte-Matrix, Rollen, Benutzer, Sessions, Zugriffsanfragen); *Pastebin*; *Einstellungen* (Allgemein, Setup); *Hilfe* (Handbuch, Technik). Die Freigaben liegen nicht mehr im Medienpool; alte Adressen leiten um. Unterseiten ohne Recht werden ausgeblendet – wer nur Ordner schützen darf, sieht nur *Geschützte Ordner*.
+
 ### Sicherheit
 - Die Rechte-Matrix-API prüft jetzt CSRF-Token und Admin-Recht. Bisher konnte jeder angemeldete Backend-Benutzer Regeln ändern.
 

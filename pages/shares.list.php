@@ -673,13 +673,13 @@ foreach ($topCategoryRows as $row) {
 
 $showForm = (in_array($func, ['edit_share', 'new_share'], true) || rex_request('create_file_share', 'int', 0) === 1) && $createdShareUrl === '';
 $newShareUrl = rex_url::backendController([
-    'page' => 'mediapool/klxm_restricted_file_share',
+    'page' => 'klxm_restricted/shares/list',
     'func' => 'new_share',
     'media_category_id' => $selectedCategoryId,
     'source_mode' => $sourceMode,
 ]);
 $listUrl = rex_url::backendController([
-    'page' => 'mediapool/klxm_restricted_file_share',
+    'page' => 'klxm_restricted/shares/list',
 ]);
 
 if ($showForm) {
@@ -706,7 +706,7 @@ echo '</div>';
 
 $openSection(1, 'Quelle', 'Was soll geteilt werden? Eine Änderung lädt die Seite neu – am besten zuerst festlegen.', 'fa-folder-open');
 echo '<form method="get" class="klxm-share-source">';
-echo '<input type="hidden" name="page" value="mediapool/klxm_restricted_file_share">';
+echo '<input type="hidden" name="page" value="klxm_restricted/shares/list">';
 if ($func === 'edit_share' && $editShareId > 0) {
     echo '<input type="hidden" name="func" value="edit_share">';
     echo '<input type="hidden" name="share_id" value="' . (int) $editShareId . '">';
@@ -735,7 +735,7 @@ if ($sourceMode !== 'categorized') {
     if ($selectedCategoryId > 0 && !Media\CategoryProtection::isProtected($selectedCategoryId)) {
         echo rex_view::warning('Dieser Ordner ist <strong>nicht geschützt</strong> – seine Dateien sind ohnehin für alle erreichbar, deshalb kann daraus nicht geteilt werden. '
             . (Media\CategoryProtection::canManage($selectedCategoryId)
-                ? '<a href="' . rex_url::backendPage('mediapool/klxm_restricted_protect', ['category_id' => $selectedCategoryId]) . '">Ordner schützen</a>'
+                ? '<a href="' . rex_url::backendPage('klxm_restricted/folders', ['category_id' => $selectedCategoryId]) . '">Ordner schützen</a>'
                 : 'Bitte jemanden mit dem Recht „Ordner schützen“, ihn zu schützen.'));
     }
 }
@@ -764,7 +764,7 @@ if ($selectedCategoryId <= 0) {
 
     if ($isEditMode) {
         $cancelUrl = rex_url::backendController([
-            'page' => 'mediapool/klxm_restricted_file_share',
+            'page' => 'klxm_restricted/shares/list',
             'media_category_id' => $selectedCategoryId,
         ]);
         echo '<div class="alert alert-info">Bearbeitung aktiv für Share #' . (int) $editShareId . '. <a href="' . $cancelUrl . '">Bearbeitung abbrechen</a></div>';
@@ -1132,7 +1132,7 @@ if ($shares === []) {
         $articleLabel = $article ? $article->getName() . ' [' . $articleId . ']' : (string) $articleId;
 
         $deleteUrl = rex_url::backendController(array_merge([
-            'page' => 'mediapool/klxm_restricted_file_share',
+            'page' => 'klxm_restricted/shares/list',
             'func' => 'delete_share',
             'share_id' => (int) $share['id'],
             'media_category_id' => $selectedCategoryId,
@@ -1140,7 +1140,7 @@ if ($shares === []) {
         ], $csrf->getUrlParams()));
 
         $editUrl = rex_url::backendController([
-            'page' => 'mediapool/klxm_restricted_file_share',
+            'page' => 'klxm_restricted/shares/list',
             'func' => 'edit_share',
             'share_id' => (int) $share['id'],
             'media_category_id' => (int) ($share['media_category_id'] ?? 0),
@@ -1158,12 +1158,12 @@ if ($shares === []) {
         // Schnell-Link: eigene Seite, eigene Bearbeitung
         $isQuick = ($share['share_mode'] ?? '') === BoardShareService::QUICK_MODE;
         if ($isQuick) {
-            $editUrl = rex_url::backendController(['page' => 'mediapool/klxm_restricted_quick_share', 'share_id' => $shareIdRow]);
+            $editUrl = rex_url::backendController(['page' => 'klxm_restricted/shares/quick', 'share_id' => $shareIdRow]);
             $shareUrl = $tokenPlain !== '' ? BoardShareService::quickShareUrl($tokenPlain) : '';
         }
 
         $statsUrl = rex_url::backendController([
-            'page' => 'klxm_restricted/share_requests',
+            'page' => 'klxm_restricted/shares/stats',
             'share_id' => $shareIdRow,
         ]);
 

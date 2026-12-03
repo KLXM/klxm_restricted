@@ -2078,7 +2078,7 @@ class BoardShareService
         }
         $lines[] = '';
         $lines[] = 'Die Person hat ihren persönlichen Link per E-Mail bekommen. Alle Anfragen: '
-            . rtrim((string) rex::getServer(), '/') . '/' . ltrim(rex_url::backendPage('klxm_restricted/share_requests', ['share_id' => (int) $share['id']], false), './');
+            . rtrim((string) rex::getServer(), '/') . '/' . ltrim(rex_url::backendPage('klxm_restricted/shares/stats', ['share_id' => (int) $share['id']], false), './');
         try {
             $mail = new rex_mailer();
             foreach ($recipients as $recipient) {
@@ -2601,7 +2601,7 @@ class BoardShareService
     /**
      * @param array<string, mixed> $share
      */
-    private static function isExpired(array $share): bool
+    public static function isExpired(array $share): bool
     {
         $expiresAt = (string) ($share['expires_at'] ?? '');
         if ($expiresAt === '' || $expiresAt === '0000-00-00 00:00:00') {

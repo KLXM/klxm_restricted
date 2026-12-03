@@ -21,67 +21,69 @@ page:
     perm: klxm_restricted[share]
     icon: rex-icon fa-lock
     subpages:
-        matrix:
-            title: Rechte-Matrix
+        overview:
+            title: Übersicht
+            icon: rex-icon fa-th-large
+            perm: klxm_restricted[share]
+        shares:
+            title: Dateien teilen
+            icon: rex-icon fa-share-alt
+            perm: klxm_restricted[share]
+            subpages:
+                list: {title: Freigaben, icon: rex-icon fa-files-o, perm: 'klxm_restricted[share]'}
+                quick: {title: Schnell teilen, icon: rex-icon fa-link, perm: 'klxm_restricted[share]', hidden: true}
+                stats: {title: Statistik und Anfragen, icon: rex-icon fa-line-chart, perm: 'klxm_restricted[share]'}
+        folders:
+            title: Geschützte Ordner
+            icon: rex-icon fa-folder
+            perm: klxm_restricted[protect]
+        access:
+            title: Zugriff
+            icon: rex-icon fa-shield
             perm: admin
-            icon: rex-icon fa-th
-        users:
-            title: Benutzer
-            perm: admin
-            icon: rex-icon fa-user
-        sessions:
-            title: Sessions
-            perm: admin
-            icon: rex-icon fa-clock-o
-        requests:
-            title: Zugriffsanfragen
-            perm: admin
-            icon: rex-icon fa-inbox
-        roles:
-            title: Rollen
-            perm: admin
-            icon: rex-icon fa-users
+            subpages:
+                matrix: {title: Rechte-Matrix, icon: rex-icon fa-th, perm: admin}
+                roles: {title: Rollen, icon: rex-icon fa-users, perm: admin}
+                users: {title: Benutzer, icon: rex-icon fa-user, perm: admin}
+                sessions: {title: Sessions, icon: rex-icon fa-clock-o, perm: admin}
+                requests: {title: Zugriffsanfragen, icon: rex-icon fa-inbox, perm: admin}
         pastebin:
             title: Pastebin
-            perm: klxm_restricted[pastebin]
             icon: rex-icon fa-clipboard
-        share_requests:
-            title: Medienstatistik
-            perm: klxm_restricted[share]
-            icon: rex-icon fa-line-chart
-        setup:
-            title: Setup
-            perm: admin
-            icon: rex-icon fa-wrench
+            perm: klxm_restricted[pastebin]
         settings:
             title: Einstellungen
+            icon: rex-icon fa-sliders
             perm: admin
-            icon: rex-icon fa-cogs
-        editorial:
-            title: Handbuch
-            perm: klxm_restricted[share]
-            subPath: editorial.md
+            subpages:
+                general: {title: Allgemein, icon: rex-icon fa-cogs, perm: admin}
+                setup: {title: Setup, icon: rex-icon fa-wrench, perm: admin}
         help:
             title: Hilfe
+            icon: rex-icon fa-question-circle
             perm: klxm_restricted[share]
-            subPath: README.md
             itemClass: 'pull-right'
+            subpages:
+                editorial: {title: Handbuch, icon: rex-icon fa-book, perm: 'klxm_restricted[share]', subPath: editorial.md}
+                readme: {title: Technik, icon: rex-icon fa-code, perm: 'klxm_restricted[share]', subPath: README.md}
 
 pages:
+    # alte Adressen aus Version 2.5 und früher (Lesezeichen, Links in Mails) → neue Seiten
     mediapool/klxm_restricted_file_share:
         title: Dateiablage teilen
         perm: klxm_restricted[share]
-        icon: rex-icon fa-files-o
+        hidden: true
+        subPath: pages/legacy_redirect.php
     mediapool/klxm_restricted_quick_share:
         title: Schnell teilen
         perm: klxm_restricted[share]
-        icon: rex-icon fa-link
         hidden: true
+        subPath: pages/legacy_redirect.php
     mediapool/klxm_restricted_protect:
         title: Ordner schützen
         perm: klxm_restricted[protect]
-        icon: rex-icon fa-lock
         hidden: true
+        subPath: pages/legacy_redirect.php
 
 permissions:
     - klxm_restricted[share]

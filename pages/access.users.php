@@ -55,7 +55,7 @@ if (rex::getUser() !== null && rex::getUser()->isAdmin()) {
         }
 
         $stopUrl = rex_url::backendController(array_merge([
-            'page' => 'klxm_restricted/users',
+            'page' => 'klxm_restricted/access/users',
             'func' => 'klxm_stop_impersonate',
         ], $impersonateToken->getUrlParams()));
 
@@ -94,7 +94,7 @@ if (rex::getUser() !== null && rex::getUser()->isAdmin()) {
                 'onclick' => "return confirm('Diesen Nutzer im Frontend impersonieren?')",
             ],
             'url' => rex_url::backendController(array_merge([
-                'page'    => 'klxm_restricted/users',
+                'page'    => 'klxm_restricted/access/users',
                 'func'    => 'klxm_impersonate',
                 'user_id' => '___id___',
             ], rex_csrf_token::factory('klxm_restricted_impersonate')->getUrlParams())),
@@ -108,7 +108,7 @@ $yform = new rex_yform_manager();
 $table = rex_yform_manager_table::get($tableName);
 if ($table) {
     $yform->setTable($table);
-    $yform->setLinkVars(['page' => 'klxm_restricted/users']);
+    $yform->setLinkVars(['page' => 'klxm_restricted/access/users']);
     echo $yform->getDataPage();
 } else {
     echo rex_view::error('YForm Tabelle "' . $tableName . '" nicht gefunden. Bitte AddOn neu installieren.');

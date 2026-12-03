@@ -55,7 +55,7 @@ echo '<div class="panel-heading"><h3 class="panel-title">Aktive DB-Sessions</h3>
 echo '<div class="panel-body">';
 
 echo '<form method="get" class="form-inline" style="margin-bottom:15px;">';
-echo '<input type="hidden" name="page" value="klxm_restricted/sessions">';
+echo '<input type="hidden" name="page" value="klxm_restricted/access/sessions">';
 echo '<div class="form-group" style="margin-right:10px;">';
 echo '<label for="klxm-user-filter" style="margin-right:8px;">Benutzer</label>';
 echo '<select id="klxm-user-filter" name="user_id" class="form-control">';
@@ -73,7 +73,7 @@ foreach ($users as $user) {
 echo '</select>';
 echo '</div>';
 echo '<button type="submit" class="btn btn-primary">Filtern</button> ';
-echo '<a class="btn btn-default" href="' . rex_url::backendPage('klxm_restricted/sessions') . '">Reset</a>';
+echo '<a class="btn btn-default" href="' . rex_url::backendPage('klxm_restricted/access/sessions') . '">Reset</a>';
 echo '</form>';
 
 if ($sessions === []) {
@@ -98,7 +98,7 @@ if ($sessions === []) {
         }
 
         $endUrl = rex_url::backendController(array_merge([
-            'page' => 'klxm_restricted/sessions',
+            'page' => 'klxm_restricted/access/sessions',
             'func' => 'delete',
             'session_id' => (string) $session['session_id'],
             'user_id' => $selectedUserId,

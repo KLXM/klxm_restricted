@@ -14,6 +14,7 @@ KLXM Restricted ist eine leichte Alternative zu YCom für typische Freigabe- und
 
 ## Inhalt
 
+- [Aufbau im Backend](#aufbau-im-backend)
 - [Grundregel: Teilen nur aus geschützten Ordnern](#grundregel-teilen-nur-aus-geschützten-ordnern)
 - [Schnell teilen – nur Link](#schnell-teilen--nur-link)
 - [Dateien teilen in drei Schritten](#dateien-teilen-in-drei-schritten)
@@ -29,6 +30,23 @@ KLXM Restricted ist eine leichte Alternative zu YCom für typische Freigabe- und
 - [Weitere Funktionen](#weitere-funktionen)
 - [Installation und Voraussetzungen](#installation-und-voraussetzungen)
 - [Für Entwickler](#für-entwickler)
+
+## Aufbau im Backend
+
+| Bereich | Inhalt | Recht |
+|---|---|---|
+| **Übersicht** | aktive Freigaben, Downloads, Anfragen, geschützte Ordner, Hinweise (z. B. fehlendes Impressum), zuletzt angelegte Freigaben | `share` |
+| **Dateien teilen** | *Freigaben* (Liste, neue Freigabe, bearbeiten) · *Statistik und Anfragen* · Schnell teilen (aus mediaplace) | `share` |
+| **Geschützte Ordner** | Ordner mit eigener Regel, Ordner schützen, Regel entfernen, Zugriff einstellen | `protect` |
+| **Zugriff** | Rechte-Matrix, Rollen, Benutzer, Sessions, Zugriffsanfragen (mit YCom nur die Matrix) | Admin |
+| **Pastebin** | Einmal-Notizen | `pastebin` |
+| **Einstellungen** | Allgemein (Rechtliches, Anfragen, Datenschutz, Direktzugriff) · Setup | Admin |
+| **Hilfe** | Handbuch für Redakteure · Technik (diese Seite) | `share` |
+
+Wer nur Ordner schützen darf, sieht nur *Geschützte Ordner*. Alte Adressen aus dem Medienpool
+(`mediapool/klxm_restricted_file_share` usw.) leiten auf die neuen Seiten um.
+
+![Übersicht: Kacheln für Freigaben, Downloads, Anfragen und geschützte Ordner, darunter „So geht’s“](https://raw.githubusercontent.com/KLXM/klxm_restricted/assets/backend-uebersicht.png)
 
 ## Grundregel: Teilen nur aus geschützten Ordnern
 
@@ -67,15 +85,15 @@ Vorschaubild oder Dateityp. Darunter **Impressum** und **Datenschutz** aus den E
 ![Passwort-Abfrage auf dem Handy](https://raw.githubusercontent.com/KLXM/klxm_restricted/assets/frontend-schnell-passwort.png)
 
 Schnell-Links stehen mit allen anderen Freigaben in der Liste (Markierung „Schnell-Link“); dort lassen sie sich
-bearbeiten (Titel, Hinweis, Passwort, Gültigkeit, aktiv/aus). Downloads zählen in der Medienstatistik wie bei jeder
+bearbeiten (Titel, Hinweis, Passwort, Gültigkeit, aktiv/aus). Downloads zählen in der Statistik wie bei jeder
 Freigabe. Für Anfrageformular, Statistik-Angaben, AGB-Bestätigung oder eigene Rubriken eine vollständige Freigabe anlegen.
 
 ## Dateien teilen in drei Schritten
 
 1. **Seite anlegen:** In der Struktur eine Seite für die Dateien anlegen (z. B. „Downloads für Partner“) und das Modul
    **KLXM Restricted – Dateiablage** einsetzen. Text, Hinweise oder Bilder drumherum pflegt ihr wie gewohnt. Das Modul
-   legt *KLXM Restricted → Setup → Module synchronisieren* an.
-2. **Freigabe anlegen:** *Medienpool → Dateiablage teilen → Neue Freigabe*. Das Formular führt in sieben Schritten durch
+   legt *KLXM Restricted → Einstellungen → Setup → Module synchronisieren* an.
+2. **Freigabe anlegen:** *KLXM Restricted → Dateien teilen → Freigaben → Neue Freigabe* (oder in der Übersicht **Freigabe erstellen**). Das Formular führt in sieben Schritten durch
    Quelle, Dateien, Ausgabeseite, Zugriff, Rechtliches, Anfrageformular und Statistik-Angaben. Oder direkt aus mediaplace – siehe unten.
 3. **Link weitergeben:** Nach dem Speichern erscheint der Freigabelink. In der Liste der Freigaben kopiert ihr ihn mit
    **Link kopieren** jederzeit wieder.
@@ -149,9 +167,9 @@ bekommt die Person einen **persönlichen Link per E-Mail**, der eine einstellbar
   Bewertung (Sterne) – jeweils Pflicht oder optional.
 - Eigener Hinweistext über dem Formular.
 - Schutz vor Spam und Missbrauch: Prüftoken, Zeitfenster, versteckte Felder (Honeypot), Wartezeit je E-Mail und IP.
-- Absender, Logo und Fußtext der E-Mail stellt ihr unter *KLXM Restricted → Einstellungen* ein.
+- Absender, Logo und Fußtext der E-Mail stellt ihr unter *KLXM Restricted → Einstellungen → Allgemein* ein.
 - **Benachrichtigung:** Unter *Einstellungen → Anfragen* eine oder mehrere Adressen eintragen – bei jeder Anfrage kommt
-  eine kurze Mail mit Freigabe, E-Mail und Angaben. Gespeichert sind alle Anfragen ohnehin unter *Medienstatistik*
+  eine kurze Mail mit Freigabe, E-Mail und Angaben. Gespeichert sind alle Anfragen ohnehin unter *Dateien teilen → Statistik und Anfragen*
   (Tabelle und CSV).
 - **Spamschutz mit upkeep:** Ist [upkeep](https://github.com/KLXM/upkeep) ab 3.4 installiert und der Formularschutz an,
   prüft upkeep jede Anfrage unsichtbar mit (Zeitsiegel, Proof-of-Work, Interaktion, Bot- und KI-Erkennung, Inhalt,
@@ -193,7 +211,7 @@ Nur die Frage = Freitext; mit `|` getrennte Antworten = Auswahl (bis fünf als O
 
 ### Auswertung je Freigabe
 
-*KLXM Restricted → Medienstatistik*, Freigabe und Zeitraum wählen:
+*KLXM Restricted → Dateien teilen → Statistik und Anfragen*, Freigabe und Zeitraum wählen:
 
 - **Kennzahlen:** Downloads (Vorgänge), davon einzeln und ZIP, geladene und verschiedene Dateien, Statistik-Angaben
 - **Dateien:** je Datei einzeln, im ZIP, gesamt, zuletzt geladen
@@ -264,8 +282,8 @@ gelöschte Freigabe macht nichts dauerhaft frei.
 ## Wer darf teilen?
 
 Teilen dürfen nur Benutzer mit dem Recht **`klxm_restricted[share]`** (in der Rolle unter *Rechte*; Admins immer).
-Ohne das Recht gibt es in mediaplace keine Knöpfe zum Teilen, die Seiten *Dateiablage teilen* und *Schnell teilen* sind
-gesperrt, ebenso die Medienstatistik mit den Anfragen.
+Ohne das Recht gibt es in mediaplace keine Knöpfe zum Teilen, der Bereich *Dateien teilen* (Freigaben,
+Schnell teilen, Statistik und Anfragen) ist gesperrt.
 
 Zusätzlich gilt: **Geteilt werden kann nur aus geschützten Ordnern** ([Grundregel](#grundregel-teilen-nur-aus-geschützten-ordnern))
 **und nur, was man im Medienpool selbst sehen darf.** Wer nur auf bestimmte
@@ -275,8 +293,8 @@ fremden Dateien oder Kategorien lässt sich nicht speichern.
 
 | Recht | wofür |
 |---|---|
-| `klxm_restricted[share]` | teilen (Freigaben, Schnell-Links), Medienstatistik und Anfragen |
-| `klxm_restricted[protect]` | Medienordner schützen, Schutz aufheben, Zugriff einstellen (in mediaplace) |
+| `klxm_restricted[share]` | teilen (Freigaben, Schnell-Links), Statistik und Anfragen, Übersicht |
+| `klxm_restricted[protect]` | Medienordner schützen, Schutz aufheben, Zugriff einstellen (in mediaplace und unter *Geschützte Ordner*) |
 | Admin | alles, dazu Rechte-Matrix, Benutzer, Rollen, Einstellungen |
 
 Empfehlung: beide Rechte nur Personen geben, die Material nach außen geben dürfen (z. B. Presse, Geschäftsstelle).
@@ -330,7 +348,7 @@ Backends. Die Einstellungen zeigen den letzten Lauf.
    enthält die nötigen Composer-Pakete –, nach `redaxo/src/addons/` entpacken (Ordner `klxm_restricted`) und unter
    *AddOns* installieren und aktivieren. Für ein Update den Ordner ersetzen und das AddOn erneut installieren
    (Daten bleiben erhalten, neue Spalten legt `update.php` an).
-2. *KLXM Restricted → Setup*: Module synchronisieren (Dateiablage, Login, Profil, Registrierung, Benutzer-Widget).
+2. *KLXM Restricted → Einstellungen → Setup*: Module synchronisieren (Dateiablage, Login, Profil, Registrierung, Benutzer-Widget).
 3. *Einstellungen* prüfen (E-Mail-Absender, Logo, Standard-Gültigkeit der Anfrage-Links).
 4. Redakteuren das Recht `klxm_restricted[share]` geben.
 
@@ -341,7 +359,7 @@ Backends. Die Einstellungen zeigen den letzten Lauf.
 | AddOns | YForm ab 5.0, Medienpool; optional mediaplace (ab 3.7), cronjob (ZIP-Aufräumen), pdfout (PDF-Bericht), YCom |
 | Frontend | UIkit 3 |
 
-**Rechte:** `klxm_restricted[share]` für Dateiablage, Medienstatistik und die Funktionen in mediaplace;
+**Rechte:** `klxm_restricted[share]` für *Dateien teilen* (Freigaben, Statistik) und die Funktionen in mediaplace;
 `klxm_restricted[pastebin]` für den Pastebin. Matrix, Benutzer, Rollen, Setup und Einstellungen nur für Admins.
 
 **Deinstallation** entfernt alle Tabellen des AddOns (Freigaben, Statistik, Sessions, Passkeys, Anfragen) und die
@@ -368,7 +386,7 @@ BoardShareService::saveLegal($shareId, ['imprint' => '11', 'terms' => 'https://e
 ```
 
 Neue Freigaben mit vorausgewählten Dateien öffnet
-`index.php?page=mediapool/klxm_restricted_file_share&func=new_share&files=a.pdf,b.jpg`.
+`index.php?page=klxm_restricted/shares/list&func=new_share&files=a.pdf,b.jpg`.
 
 ### Anbindung an mediaplace
 

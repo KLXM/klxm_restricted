@@ -60,7 +60,7 @@ $rows = $sql->getArray($query, $params);
 $filterLinks = [];
 foreach ($allowedFilter as $filterOption) {
     $url = rex_url::backendController([
-        'page' => 'klxm_restricted/requests',
+        'page' => 'klxm_restricted/access/requests',
         'status_filter' => $filterOption,
     ]);
     $label = strtoupper($filterOption);
@@ -104,13 +104,13 @@ foreach ($rows as $row) {
     $actions = '-';
     if ($status === 'open') {
         $approveUrl = rex_url::backendController(array_merge([
-            'page' => 'klxm_restricted/requests',
+            'page' => 'klxm_restricted/access/requests',
             'func' => 'approve',
             'request_id' => (int) $row['id'],
             'status_filter' => $filter,
         ], $token->getUrlParams()));
         $rejectUrl = rex_url::backendController(array_merge([
-            'page' => 'klxm_restricted/requests',
+            'page' => 'klxm_restricted/access/requests',
             'func' => 'reject',
             'request_id' => (int) $row['id'],
             'status_filter' => $filter,

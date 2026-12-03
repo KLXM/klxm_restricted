@@ -42,7 +42,7 @@ Dabei gilt in der Regel: Nutzer-/Rollenverwaltung und Auth-Primärlogik liegen b
 ## Erforderliche Rechte
 
 **Teilen dürfen nur Personen mit dem Recht „klxm_restricted[share]“.** Ohne dieses Recht gibt es keine Knöpfe zum
-Teilen in mediaplace, und die Seiten *Dateiablage teilen*, *Schnell teilen* und *Medienstatistik* sind gesperrt.
+Teilen in mediaplace, und der Bereich *Dateien teilen* (Freigaben, Schnell teilen, Statistik und Anfragen) ist gesperrt.
 
 **Geteilt wird nur aus geschützten Ordnern.** Dateien in ungeschützten Ordnern sind für alle über ihre Adresse
 erreichbar – ein Link würde dort nichts schützen. Diese Regel gilt immer.
@@ -66,11 +66,11 @@ Anfragen enthalten personenbezogene Daten (E-Mail, Angaben). Sie werden nach der
 (Standard 90 Tage nach Ablauf des Links) automatisch anonymisiert. Exportiert ihr Anfragen als CSV, löscht die Datei,
 sobald ihr sie nicht mehr braucht.
 
-## 1. Dateiablage teilen
+## 1. Dateien teilen
 
 Pfad im Backend:
 
-- `Mediapool > Dateiablage teilen`
+- `KLXM Restricted > Dateien teilen > Freigaben`
 
 Typischer Ablauf:
 
@@ -116,7 +116,7 @@ Bleibt alles leer, erscheint nichts davon.
 
 Wollt ihr wissen, wer euer Material nutzt, schaltet in Schritt 7 **Statistik-Angaben abfragen** ein und tragt die Fragen
 ein – eine je Zeile, Antwortmöglichkeiten mit `|` getrennt, z. B. `Organisation | Presse | Behörde | Verein`. Besucher
-sehen die Fragen einmal vor den Dateien und können sie überspringen. Die Auswertung steht unter **Medienstatistik**,
+sehen die Fragen einmal vor den Dateien und können sie überspringen. Die Auswertung steht unter **Dateien teilen → Statistik und Anfragen**,
 als CSV auch zum Weiterverarbeiten.
 
 ### Ordner schützen
@@ -144,7 +144,7 @@ Achtung beim Verschieben: Landet eine geschützte Datei in einer Kategorie ohne 
 
 Pfad im Backend:
 
-- `KLXM Restricted > Rechte-Matrix`
+- `KLXM Restricted > Zugriff > Rechte-Matrix`
 
 Im YCom-Modus ist die Struktur-Matrix reduziert, die **Medienpool-Kategorien** bleiben aber für Schutzregeln verfügbar.
 
@@ -221,7 +221,7 @@ Ob und wie dieser Bereich für Redakteure sichtbar ist, hängt von der Rechtever
 
 Pfad im Backend:
 
-- `KLXM Restricted > Freigabe-Anfragen`
+- `KLXM Restricted > Dateien teilen > Statistik und Anfragen`
 
 Wichtige Kennzahlen:
 

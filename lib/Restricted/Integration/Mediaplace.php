@@ -52,7 +52,7 @@ final class Mediaplace
             $actions[] = [
                 'label' => 'Schnell teilen',
                 'icon' => 'fa-solid fa-link',
-                'url' => rex_url::backendController(['page' => 'mediapool/klxm_restricted_quick_share'], false),
+                'url' => rex_url::backendController(['page' => 'klxm_restricted/shares/quick'], false),
                 'param' => 'files',
                 'target' => '_blank',
             ];
@@ -92,7 +92,7 @@ final class Mediaplace
             'label' => 'Zugriff einstellen …',
             'icon' => 'fa-solid fa-user-lock',
             'type' => 'link',
-            'url' => rex_url::backendController(['page' => 'mediapool/klxm_restricted_protect', 'category_id' => $categoryId], false),
+            'url' => rex_url::backendController(['page' => 'klxm_restricted/folders', 'category_id' => $categoryId], false),
         ];
 
         if (CategoryProtection::ownRoles($categoryId) !== [] && CategoryProtection::isProtected($categoryId)) {
@@ -182,7 +182,7 @@ final class Mediaplace
     private static function newShareUrl(array $params = []): string
     {
         return rex_url::backendController(array_merge([
-            'page' => 'mediapool/klxm_restricted_file_share',
+            'page' => 'klxm_restricted/shares/list',
             'func' => 'new_share',
         ], $params), false);
     }
@@ -213,7 +213,7 @@ final class Mediaplace
             $html .= '<ul class="klxm-restricted-mp-list">';
             foreach ($shares as $share) {
                 $editUrl = rex_url::backendController([
-                    'page' => 'mediapool/klxm_restricted_file_share',
+                    'page' => 'klxm_restricted/shares/list',
                     'func' => 'edit_share',
                     'share_id' => $share['id'],
                 ], false);
@@ -225,7 +225,7 @@ final class Mediaplace
             }
             $html .= '</ul>';
         }
-        $quickUrl = rex_url::backendController(['page' => 'mediapool/klxm_restricted_quick_share', 'files' => $filename], false);
+        $quickUrl = rex_url::backendController(['page' => 'klxm_restricted/shares/quick', 'files' => $filename], false);
         $reason = SharePermission::reason($filename);
         if ($reason === 'unprotected') {
             $hint = CategoryProtection::canProtect()

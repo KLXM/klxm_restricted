@@ -13,7 +13,7 @@ use rex_view;
 
 /*
  * Zugriff auf einen Medienordner einstellen – geöffnet aus dem Dreipunkt-Menü von mediaplace („Zugriff einstellen …“).
- * Aufruf: ?page=mediapool/klxm_restricted_protect&category_id=ID
+ * Aufruf: ?page=klxm_restricted/folders&category_id=ID
  */
 
 $categoryId = rex_request('category_id', 'int', 0);
@@ -90,7 +90,7 @@ if ($activeShares > 0) {
 }
 echo '</div></section>';
 
-echo '<form method="post" action="' . \rex_url::backendPage('mediapool/klxm_restricted_protect', ['category_id' => $categoryId]) . '">';
+echo '<form method="post" action="' . \rex_url::backendPage('klxm_restricted/folders', ['category_id' => $categoryId]) . '">';
 echo '<input type="hidden" name="_csrf_token" value="' . rex_escape($csrf->getValue()) . '">';
 echo '<input type="hidden" name="protect_save" value="1">';
 echo '<section class="panel panel-default klxm-share-section"><header class="panel-heading"><h3 class="panel-title">Wer darf die Dateien auf der Website öffnen?</h3></header><div class="panel-body">';

@@ -37,7 +37,7 @@ class UserWidget
         if ($auth->isImpersonated()) {
             $byName = htmlspecialchars($auth->getImpersonatedByName());
             $stopUrl = rex_url::backendController(array_merge([
-                'page' => 'klxm_restricted/users',
+                'page' => 'klxm_restricted/access/users',
                 'func' => 'klxm_stop_impersonate',
             ], rex_csrf_token::factory('klxm_restricted_impersonate')->getUrlParams()));
             $impersonateNotice = '<span class="klxm-restricted-impersonate-notice"> &mdash; Ansicht als Admin: ' . $byName . ' | <a href="' . $stopUrl . '">Beenden</a></span>';

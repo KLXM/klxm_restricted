@@ -15,7 +15,7 @@ use rex_view;
 
 /*
  * Schnell teilen: Link (optional mit Passwort und Ablauf) für Dateien aus mediaplace – ohne Ausgabeseite.
- * Aufruf: ?page=mediapool/klxm_restricted_quick_share&files=a.pdf,b.jpg  bzw. &share_id=ID zum Ändern.
+ * Aufruf: ?page=klxm_restricted/shares/quick&files=a.pdf,b.jpg  bzw. &share_id=ID zum Ändern.
  */
 
 $user = rex::requireUser();
@@ -27,8 +27,8 @@ if (!$user->isAdmin() && !$user->hasPerm('klxm_restricted[share]')) {
 $addon = rex_addon::get('klxm_restricted');
 rex_view::addJsFile($addon->getAssetsUrl('share-links.js'));
 $csrf = rex_csrf_token::factory('klxm_restricted_quick_share');
-$listUrl = rex_url::backendPage('mediapool/klxm_restricted_file_share');
-$settingsUrl = rex_url::backendPage('klxm_restricted/settings');
+$listUrl = rex_url::backendPage('klxm_restricted/shares/list');
+$settingsUrl = rex_url::backendPage('klxm_restricted/settings/general');
 
 $shareId = rex_request('share_id', 'int', 0);
 $share = $shareId > 0 ? BoardShareService::getShareById($shareId) : null;
@@ -136,7 +136,7 @@ if ($share !== null && $token !== '') {
 }
 
 // Formular
-echo '<form method="post"' . ($share !== null ? ' action="' . rex_url::backendPage('mediapool/klxm_restricted_quick_share', ['share_id' => (int) $share['id']]) . '"' : '') . '>';
+echo '<form method="post"' . ($share !== null ? ' action="' . rex_url::backendPage('klxm_restricted/shares/quick', ['share_id' => (int) $share['id']]) . '"' : '') . '>';
 echo '<input type="hidden" name="_csrf_token" value="' . htmlspecialchars($csrf->getValue()) . '">';
 echo '<input type="hidden" name="quick_share_save" value="1">';
 
