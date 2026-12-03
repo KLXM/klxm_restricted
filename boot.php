@@ -86,7 +86,7 @@ if (\KLXM\Restricted\Media\DirectAccessGuard::isEnabled()) {
 if (rex::isBackend() && rex::getUser()) {
     // mediaplace (ab 3.7): Freigabe aus der Auswahl erstellen, Freigaben im Detailfenster
     Integration\Mediaplace::register();
-    if ('mediapool/klxm_restricted_file_share' === \rex_be_controller::getCurrentPage()) {
+    if (in_array(\rex_be_controller::getCurrentPage(), ['mediapool/klxm_restricted_file_share', 'klxm_restricted/share_requests'], true)) {
         $shareAddon = rex_addon::get('klxm_restricted');
         rex_view::addCssFile($shareAddon->getAssetsUrl('file-share.css') . '?v=' . $shareAddon->getVersion());
     }

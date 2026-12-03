@@ -4,6 +4,16 @@ Alle nennenswerten Änderungen an diesem Addon werden in dieser Datei dokumentie
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-03
+
+### Neu
+- **Statistik-Angaben je Freigabe** (optional): freiwilliger Fragebogen vor den Dateien („Zu statistischen Zwecken …“), Fragen als Liste (Freitext oder Auswahl), „Überspringen“ immer möglich, einmal je Sitzung. Downloads werden mit den Angaben verknüpft.
+- **Auswertung je Freigabe** in der Medienstatistik: Downloads als Vorgänge (ein ZIP zählt einmal), einzeln/ZIP, Dateien, Länder, Verlauf nach Tagen, Wochentag, Uhrzeit, Verteilung der Angaben und Downloads nach Angaben; CSV-Export der Statistik-Angaben.
+- **Land** je Download und Angabe, wenn der Server es mitliefert (Cloudflare, CloudFront, GeoIP) – ohne IP und ohne externen Dienst.
+
+### Behoben
+- „Rubriken frei zusammenstellen“: Beim Speichern gingen alle Dateien verloren, die nicht in der oben gewählten Medienkategorie lagen – damit auch Dateien aus mediaplace aus anderen Kategorien. Jetzt zählt jede vorhandene Datei.
+
 ## [2.1.0] - 2026-12-03
 
 ### Neu

@@ -98,6 +98,13 @@ lassen sich hinterlegen:
 
 Bleibt alles leer, erscheint nichts davon.
 
+### Statistik-Angaben (freiwillig)
+
+Wollt ihr wissen, wer euer Material nutzt, schaltet in Schritt 7 **Statistik-Angaben abfragen** ein und tragt die Fragen
+ein – eine je Zeile, Antwortmöglichkeiten mit `|` getrennt, z. B. `Organisation | Presse | Behörde | Verein`. Besucher
+sehen die Fragen einmal vor den Dateien und können sie überspringen. Die Auswertung steht unter **Medienstatistik**,
+als CSV auch zum Weiterverarbeiten.
+
 ### Geschützt oder frei? In mediaplace sichtbar
 
 - Ein **Schloss** am Kategorienamen und an Dateien heißt: nur für bestimmte Rollen (Tooltip zeigt welche).

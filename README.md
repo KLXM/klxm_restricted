@@ -30,8 +30,8 @@ KLXM Restricted ist eine leichte Alternative zu YCom für typische Freigabe- und
 1. **Seite anlegen:** In der Struktur eine Seite für die Dateien anlegen (z. B. „Downloads für Partner“) und das Modul
    **KLXM Restricted – Dateiablage** einsetzen. Text, Hinweise oder Bilder drumherum pflegt ihr wie gewohnt. Das Modul
    legt *KLXM Restricted → Setup → Module synchronisieren* an.
-2. **Freigabe anlegen:** *Medienpool → Dateiablage teilen → Neue Freigabe*. Das Formular führt in sechs Schritten durch
-   Quelle, Dateien, Ausgabeseite, Zugriff, Rechtliches und Anfrageformular. Oder direkt aus mediaplace – siehe unten.
+2. **Freigabe anlegen:** *Medienpool → Dateiablage teilen → Neue Freigabe*. Das Formular führt in sieben Schritten durch
+   Quelle, Dateien, Ausgabeseite, Zugriff, Rechtliches, Anfrageformular und Statistik-Angaben. Oder direkt aus mediaplace – siehe unten.
 3. **Link weitergeben:** Nach dem Speichern erscheint der Freigabelink. In der Liste der Freigaben kopiert ihr ihn mit
    **Link kopieren** jederzeit wieder.
 
@@ -79,6 +79,7 @@ Beides erscheint nur für Benutzer mit dem Recht `klxm_restricted[share]`.
 | **ZIP-Downloads** | alle, ausgewählte oder einzelne Dateien als ZIP – mit Ordnern je Rubrik |
 | **Rechtliches** | Impressum, Datenschutz, AGB und AGB-Bestätigung – siehe unten |
 | **Anfrageformular** | ob Besucher ohne Link eine Freigabe anfordern können – siehe unten |
+| **Statistik-Angaben** | freiwilliger Fragebogen vor den Dateien – siehe [Statistik](#statistik) |
 
 ## Impressum, Datenschutz und AGB
 
@@ -110,15 +111,49 @@ Ist das Formular aus, sehen Besucher ohne Link nur den Hinweis, dass die Dateien
 
 ## Statistik
 
-Jeder Download wird mit Freigabe, Datei, Art (einzeln oder ZIP) und Zeit gezählt. IP-Adressen werden nicht gespeichert –
-bei Anfragen nur eine Prüfsumme mit eigenem Salz für die Wartezeit.
+### Was automatisch erfasst wird
 
-- **In der Liste der Freigaben:** Downloads je Freigabe, **Stats** zeigt die meistgeladene Datei und Kategorie.
-- **KLXM Restricted → Medienstatistik:** je Freigabe und Zeitraum Anfragen, eindeutige E-Mails, Downloads je Datei mit
-  Vorschau und letztem Download, Trend, Export als **CSV** (Downloads, Anfragen) und **PDF-Bericht** (mit pdfout).
-- **In mediaplace:** Downloads der Datei je Freigabe im Detailfenster.
+Jeder Download wird mit Freigabe, Datei, Art (einzeln oder ZIP) und Zeit gezählt. Ein ZIP mit zehn Dateien zählt als
+**ein** Download, die Dateien darin werden trotzdem einzeln ausgewiesen. Das **Land** wird erfasst, wenn der Server es
+mitliefert (z. B. Cloudflare `CF-IPCountry`, CloudFront, GeoIP-Modul des Webservers) – es wird kein Dienst abgefragt.
+IP-Adressen werden nicht gespeichert, bei Anfragen nur eine Prüfsumme mit eigenem Salz für die Wartezeit.
 
-![Medienstatistik einer Freigabe](https://raw.githubusercontent.com/KLXM/klxm_restricted/assets/backend-medienstatistik.png)
+### Statistik-Angaben (optional je Freigabe)
+
+Schritt 7 im Formular: Vor den Dateien erscheint ein kurzer Fragebogen – „Zu statistischen Zwecken fragen wir …“. Alle
+Fragen sind freiwillig, **Überspringen** ist immer möglich, gefragt wird einmal je Sitzung. Downloads werden mit den
+Angaben verknüpft, so seht ihr auch, *wer* *was* lädt.
+
+Fragen pflegt ihr als Liste, eine je Zeile:
+
+```
+Organisation | Presse | Behörde | Verein | Unternehmen | Privat
+Wofür nutzen Sie das Material?
+Region | Nord | Süd | West | Ost | Ausland
+```
+
+Nur die Frage = Freitext; mit `|` getrennte Antworten = Auswahl (bis fünf als Optionen, mehr als Liste). Eine Frage
+„Region“ ist die genaueste Herkunftsangabe – ohne Ortung.
+
+| Fragebogen auf der Website | Schritt 7 im Formular |
+|---|---|
+| ![Freiwillige Statistik-Angaben mit Überspringen](https://raw.githubusercontent.com/KLXM/klxm_restricted/assets/frontend-statistik.png) | ![Statistik-Angaben im Formular](https://raw.githubusercontent.com/KLXM/klxm_restricted/assets/backend-statistik-angaben.png) |
+
+### Auswertung je Freigabe
+
+*KLXM Restricted → Medienstatistik*, Freigabe und Zeitraum wählen:
+
+- **Kennzahlen:** Downloads (Vorgänge), davon einzeln und ZIP, geladene und verschiedene Dateien, Statistik-Angaben
+- **Dateien:** je Datei einzeln, im ZIP, gesamt, zuletzt geladen
+- **Länder**, **Verlauf nach Tagen**, **Wochentag**, **Uhrzeit**
+- **Statistik-Angaben:** Verteilung je Frage, Freitexte als Liste
+- **Downloads nach Angaben:** z. B. wie viele Downloads von Presse, Behörden, Vereinen
+- **Export:** CSV der Downloads, der Anfragen und der Statistik-Angaben (eine Zeile je Besucher, eine Spalte je Frage,
+  mit Zahl der Downloads); **PDF-Bericht** mit pdfout
+
+In der Liste der Freigaben zeigt **Stats** die Kurzfassung, in mediaplace das Detailfenster die Downloads je Datei.
+
+![Auswertung einer Freigabe](https://raw.githubusercontent.com/KLXM/klxm_restricted/assets/backend-auswertung.png)
 
 ## Geschützte Dateien und Kategorien
 

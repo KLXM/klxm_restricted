@@ -273,6 +273,162 @@ class BoardShareService
     }
 
     /**
+     * Land des Besuchers, wenn der Server es mitliefert (Cloudflare, CloudFront, GeoIP-Modul) – keine IP, kein Dienst
+     */
+    public static function detectCountry(): ?string
+    {
+        foreach (['HTTP_CF_IPCOUNTRY', 'HTTP_CLOUDFRONT_VIEWER_COUNTRY', 'GEOIP_COUNTRY_CODE', 'HTTP_X_COUNTRY_CODE', 'MM_COUNTRY_CODE'] as $key) {
+            $value = strtoupper(trim((string) ($_SERVER[$key] ?? '')));
+            if (1 === preg_match('~^[A-Z]{2}$~', $value) && !in_array($value, ['XX', 'T1', 'ZZ'], true)) {
+                return $value;
+            }
+        }
+
+        return null;
+    }
+
+    /** @param array<string, mixed> $share */
+    public static function surveyEnabled(array $share): bool
+    {
+        return (int) ($share['survey_enabled'] ?? 0) === 1 && self::surveyQuestions($share) !== [];
+    }
+
+    /**
+     * Fragen aus der Liste „eine je Zeile“: „Frage“ (Freitext) oder „Frage | Antwort A | Antwort B“ (Auswahl)
+     *
+     * @param array<string, mixed> $share
+     * @return list<array{key: string, label: string, options: list<string>}>
+     */
+    public static function surveyQuestions(array $share): array
+    {
+        $questions = [];
+        foreach (preg_split('~\R~', (string) ($share['survey_questions'] ?? '')) ?: [] as $line) {
+            $parts = array_values(array_filter(array_map('trim', explode('|', $line)), static fn (string $p): bool => $p !== ''));
+            if ($parts === []) {
+                continue;
+            }
+            $label = array_shift($parts);
+            $questions[] = ['key' => 'q' . (count($questions) + 1), 'label' => mb_substr($label, 0, 191), 'options' => array_slice($parts, 0, 50)];
+        }
+
+        return array_slice($questions, 0, 20);
+    }
+
+    /** Fragebogen je Freigabe speichern */
+    public static function saveSurvey(int $shareId, bool $enabled, string $intro, string $questions): void
+    {
+        if ($shareId <= 0) {
+            return;
+        }
+        $sql = rex_sql::factory();
+        $sql->setTable(rex::getTable('klxm_restricted_file_share'));
+        $sql->setWhere('id = :id', ['id' => $shareId]);
+        $sql->setValue('survey_enabled', $enabled ? 1 : 0);
+        $sql->setValue('survey_intro', trim($intro));
+        $sql->setValue('survey_questions', trim($questions));
+        $sql->update();
+    }
+
+    /** @param array<string, mixed> $share */
+    private static function surveySessionKey(array $share): string
+    {
+        return 'klxm_restricted_file_share_survey_' . (int) ($share['id'] ?? 0);
+    }
+
+    /** @param array<string, mixed> $share */
+    private static function surveyDone(array $share): bool
+    {
+        if (self::isRedaxoUserLoggedIn()) {
+            return true;
+        }
+        rex_login::startSession();
+
+        return rex_session(self::surveySessionKey($share), 'int', 0) !== 0;
+    }
+
+    /** ID der Angaben dieser Sitzung (für die Verknüpfung mit Downloads), null ohne Angaben */
+    private static function currentSurveyId(int $shareId): ?int
+    {
+        rex_login::startSession();
+        $id = rex_session('klxm_restricted_file_share_survey_' . $shareId, 'int', 0);
+
+        return $id > 0 ? $id : null;
+    }
+
+    /** @param array<string, mixed> $share */
+    private static function saveSurveyResponse(array $share, ?int $requestId): void
+    {
+        $skipped = rex_request::post('klxm_board_share_survey', 'string', '') !== 'submit';
+        $answers = [];
+        if (!$skipped) {
+            $posted = rex_request::post('klxm_survey', 'array', []);
+            foreach (self::surveyQuestions($share) as $question) {
+                $value = trim((string) ($posted[$question['key']] ?? ''));
+                if ($value === '') {
+                    continue;
+                }
+                if ($question['options'] !== [] && !in_array($value, $question['options'], true)) {
+                    continue;
+                }
+                $answers[$question['label']] = mb_substr($value, 0, 500);
+            }
+        }
+        $sql = rex_sql::factory();
+        $sql->setTable(rex::getTable('klxm_restricted_file_share_survey'));
+        $sql->setValue('share_id', (int) $share['id']);
+        $sql->setValue('request_id', $requestId);
+        $sql->setValue('answers', $answers === [] ? null : (string) json_encode($answers, JSON_UNESCAPED_UNICODE));
+        $sql->setValue('skipped', $answers === [] ? 1 : 0);
+        $sql->setValue('country', self::detectCountry());
+        $sql->setValue('createdate', rex_sql::datetime(time()));
+        $sql->insert();
+        // Sitzung merkt sich die Angaben (> 0) bzw. „übersprungen“ (-1), damit nicht erneut gefragt wird
+        rex_set_session(self::surveySessionKey($share), $answers === [] ? -1 : (int) $sql->getLastId());
+    }
+
+    /** @param array<string, mixed> $share */
+    private static function renderSurveyForm(array $share, string $token): string
+    {
+        $branding = self::getShareBranding();
+        $action = self::buildCurrentShareUrl($token, []);
+        $intro = trim((string) ($share['survey_intro'] ?? ''));
+        if ($intro === '') {
+            $intro = 'Zu statistischen Zwecken fragen wir freiwillig ein paar Angaben ab. Sie werden nur zusammengefasst ausgewertet. Sie können die Fragen auch überspringen.';
+        }
+
+        $html = self::renderShareBaseStyles($branding['accent']);
+        $html .= '<div class="uk-section uk-section-small"><div class="uk-container"><div class="uk-card uk-card-default uk-card-body">';
+        $html .= self::renderShareBrandingHeader($branding);
+        $html .= '<h3>Kurze Angaben (freiwillig)</h3>';
+        $html .= '<p>' . nl2br(htmlspecialchars($intro)) . '</p>';
+        $html .= '<form method="post" action="' . htmlspecialchars($action) . '" class="uk-form-stacked">';
+        foreach (self::surveyQuestions($share) as $question) {
+            $id = 'klxm-survey-' . $question['key'];
+            $name = 'klxm_survey[' . $question['key'] . ']';
+            $html .= '<div class="uk-margin"><label class="uk-form-label" for="' . $id . '">' . htmlspecialchars($question['label']) . '</label><div class="uk-form-controls">';
+            if ($question['options'] === []) {
+                $html .= '<input class="uk-input" id="' . $id . '" type="text" name="' . $name . '" maxlength="500">';
+            } elseif (count($question['options']) <= 5) {
+                foreach ($question['options'] as $i => $option) {
+                    $html .= '<label class="uk-margin-small-right"><input class="uk-radio" type="radio" name="' . $name . '" value="' . htmlspecialchars($option) . '"' . ($i === 0 ? ' id="' . $id . '"' : '') . '> ' . htmlspecialchars($option) . '</label> ';
+                }
+            } else {
+                $html .= '<select class="uk-select" id="' . $id . '" name="' . $name . '"><option value="">Bitte wählen (optional)</option>';
+                foreach ($question['options'] as $option) {
+                    $html .= '<option value="' . htmlspecialchars($option) . '">' . htmlspecialchars($option) . '</option>';
+                }
+                $html .= '</select>';
+            }
+            $html .= '</div></div>';
+        }
+        $html .= '<button type="submit" name="klxm_board_share_survey" value="submit" class="uk-button uk-button-primary">Weiter zu den Dateien</button> ';
+        $html .= '<button type="submit" name="klxm_board_share_survey" value="skip" class="uk-button uk-button-default" formnovalidate>Überspringen</button>';
+        $html .= '</form></div></div></div>';
+
+        return $html;
+    }
+
+    /**
      * Dateien einer Freigabe (wie im Frontend aufgelöst)
      *
      * @param array<string, mixed> $share
@@ -696,6 +852,15 @@ class BoardShareService
             }
             if (!self::hasAcceptedTerms($shareFromToken)) {
                 return self::renderTermsForm($shareFromToken, $token, $termsError);
+            }
+        }
+
+        // Freiwillige Statistik-Angaben (je Freigabe optional), einmal je Sitzung – „Überspringen“ ist immer möglich
+        if (self::surveyEnabled($shareFromToken) && !self::surveyDone($shareFromToken)) {
+            if (rex_request::post('klxm_board_share_survey', 'string', '') !== '') {
+                self::saveSurveyResponse($shareFromToken, $access['request_id'] ?? null);
+            } else {
+                return self::renderSurveyForm($shareFromToken, $token);
             }
         }
 
@@ -2463,6 +2628,10 @@ class BoardShareService
         }
 
         $timestamp = rex_sql::datetime(time());
+        // ein Vorgang = eine Kennung (ZIP mit vielen Dateien zählt als ein Download), Land und Angaben der Sitzung
+        $eventKey = bin2hex(random_bytes(8));
+        $country = self::detectCountry();
+        $surveyId = self::currentSurveyId($shareId);
         $sql = rex_sql::factory();
         foreach ($filenames as $filename) {
             if (!is_string($filename) || $filename === '') {
@@ -2475,6 +2644,9 @@ class BoardShareService
             $sql->setValue('request_id', $requestId);
             $sql->setValue('filename', $filename);
             $sql->setValue('download_mode', $downloadMode);
+            $sql->setValue('event_key', $eventKey);
+            $sql->setValue('country', $country);
+            $sql->setValue('survey_id', $surveyId);
             $sql->setValue('createdate', $timestamp);
             $sql->insert();
         }

@@ -115,6 +115,10 @@ rex_sql_table::get(rex::getTable('klxm_restricted_file_share'))
     ->ensureColumn(new rex_sql_column('legal_privacy', 'varchar(255)', true))
     ->ensureColumn(new rex_sql_column('legal_terms', 'varchar(255)', true))
     ->ensureColumn(new rex_sql_column('legal_terms_required', 'tinyint(1)', false, '0'))
+    // Freiwillige Statistik-Angaben je Freigabe
+    ->ensureColumn(new rex_sql_column('survey_enabled', 'tinyint(1)', false, '0'))
+    ->ensureColumn(new rex_sql_column('survey_intro', 'text', true))
+    ->ensureColumn(new rex_sql_column('survey_questions', 'text', true))
     ->ensureColumn(new rex_sql_column('createdate', 'datetime'))
     ->ensureColumn(new rex_sql_column('updatedate', 'datetime'))
     ->ensureIndex(new rex_sql_index('idx_klxm_file_share_token', ['token_hash'], rex_sql_index::UNIQUE))
@@ -152,10 +156,26 @@ rex_sql_table::get(rex::getTable('klxm_restricted_file_share_download'))
     ->ensureColumn(new rex_sql_column('request_id', 'int(10) unsigned', true))
     ->ensureColumn(new rex_sql_column('filename', 'varchar(255)'))
     ->ensureColumn(new rex_sql_column('download_mode', 'varchar(16)', false, 'file'))
+    // ein Download-Vorgang (ZIP mit vielen Dateien = ein Vorgang), Land wenn ermittelbar, Statistik-Angaben der Sitzung
+    ->ensureColumn(new rex_sql_column('event_key', 'varchar(32)', true))
+    ->ensureColumn(new rex_sql_column('country', 'varchar(2)', true))
+    ->ensureColumn(new rex_sql_column('survey_id', 'int(10) unsigned', true))
     ->ensureColumn(new rex_sql_column('createdate', 'datetime'))
     ->ensureIndex(new rex_sql_index('idx_klxm_file_share_download_share', ['share_id']))
     ->ensureIndex(new rex_sql_index('idx_klxm_file_share_download_file', ['filename']))
     ->ensureIndex(new rex_sql_index('idx_klxm_file_share_download_created', ['createdate']))
+    ->ensure();
+
+// 8a. Freiwillige Statistik-Angaben je Freigabe (ohne IP, nur Land wenn ermittelbar)
+rex_sql_table::get(rex::getTable('klxm_restricted_file_share_survey'))
+    ->ensurePrimaryIdColumn()
+    ->ensureColumn(new rex_sql_column('share_id', 'int(10) unsigned'))
+    ->ensureColumn(new rex_sql_column('request_id', 'int(10) unsigned', true))
+    ->ensureColumn(new rex_sql_column('answers', 'text', true))
+    ->ensureColumn(new rex_sql_column('skipped', 'tinyint(1)', false, '0'))
+    ->ensureColumn(new rex_sql_column('country', 'varchar(2)', true))
+    ->ensureColumn(new rex_sql_column('createdate', 'datetime'))
+    ->ensureIndex(new rex_sql_index('idx_klxm_file_share_survey_share', ['share_id']))
     ->ensure();
 
 // 9. Async ZIP jobs for file shares
