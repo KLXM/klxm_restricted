@@ -191,7 +191,11 @@ class BoardShareService
         $labels = ['imprint' => 'Impressum', 'privacy' => 'Datenschutz', 'terms' => 'AGB'];
         $links = [];
         foreach ($labels as $key => $label) {
+            // eigene Angabe der Freigabe, sonst die zentrale aus den Einstellungen
             $target = trim((string) ($share['legal_' . $key] ?? ''));
+            if ($target === '') {
+                $target = self::centralLegalTarget($key);
+            }
             if ('' === $target) {
                 continue;
             }
@@ -206,6 +210,16 @@ class BoardShareService
         }
 
         return $links;
+    }
+
+    /** Zentrale Angabe aus den Einstellungen (Adresse vor Seite), normalisiert */
+    public static function centralLegalTarget(string $key): string
+    {
+        $addon = rex_addon::get('klxm_restricted');
+        $url = trim((string) $addon->getConfig('legal_' . $key . '_url', ''));
+        $article = (int) $addon->getConfig('legal_' . $key . '_article', 0);
+
+        return self::normalizeLegalTarget($url !== '' ? $url : ($article > 0 ? (string) $article : ''));
     }
 
     /** @param array<string, mixed> $share */
@@ -629,6 +643,9 @@ class BoardShareService
         if ($share === null || (int) ($share['status'] ?? 0) !== 1) {
             self::sendText('Freigabe nicht gefunden.', rex_response::HTTP_NOT_FOUND);
         }
+        // Passwort in dieser Sitzung schon eingegeben (Freigabe-Seite bzw. Schnell-Link) – vorher wurde das hier
+        // nicht berücksichtigt und jeder Download geschützter Freigaben abgelehnt
+        $passwordUnlocked = $passwordUnlocked || rex_session('klxm_restricted_file_share_auth_' . (int) $share['id'], 'int', 0) === 1;
 
         if (!self::isAccessAllowed($share, $passwordUnlocked)) {
             self::sendText('Kein Zugriff auf diese Freigabe.', rex_response::HTTP_FORBIDDEN);
@@ -1991,6 +2008,11 @@ class BoardShareService
         $validUntil = rex_sql::datetime($validUntilTs);
 
         $sql = rex_sql::factory();
+        $upkeep = self::upkeepFormCheck('klxm_share_request_' . $shareId, array_merge([$email], array_values(array_filter($payload, 'is_scalar'))));
+        if ($upkeep !== null) {
+            return ['success' => '', 'error' => $upkeep];
+        }
+
         $sql->setTable(rex::getTable('klxm_restricted_file_share_request'));
         $sql->setValue('share_id', (int) $share['id']);
         $sql->setValue('article_id', (int) $share['article_id']);
@@ -2013,6 +2035,7 @@ class BoardShareService
             : rtrim((string) rex::getServer(), '/') . '/index.php';
         $shareUrl = rtrim((string) rex::getServer(), '/') . self::buildShareUrl($share, $accessToken);
         $mailSent = self::sendShareRequestMail($email, $articleUrl, $shareUrl, $validDays);
+        self::notifyNewRequest($share, $email, $payload);
 
         if ($mailSent) {
             rex_sql::factory()->setQuery(
@@ -2025,6 +2048,70 @@ class BoardShareService
             'success' => 'Danke. Die Anfrage wurde erfasst. Sie erhalten eine E-Mail mit Link zur Freigabe.',
             'error' => '',
         ];
+    }
+
+    /**
+     * Benachrichtigung an die Redaktion (Einstellung „Benachrichtigung bei neuer Anfrage an“), Text-Mail
+     *
+     * @param array<string, mixed> $share
+     * @param array<array-key, mixed> $payload
+     */
+    private static function notifyNewRequest(array $share, string $email, array $payload): void
+    {
+        $recipients = array_filter(array_map('trim', preg_split('~[,;\s]+~', (string) rex_addon::get('klxm_restricted')->getConfig('share_request_notify_email', '')) ?: []),
+            static fn (string $a): bool => filter_var($a, FILTER_VALIDATE_EMAIL) !== false);
+        if ($recipients === [] || !class_exists(rex_mailer::class)) {
+            return;
+        }
+        $title = trim((string) ($share['title'] ?? '')) !== '' ? (string) $share['title'] : 'Freigabe #' . (int) $share['id'];
+        $lines = ['Neue Anfrage für die Freigabe „' . $title . '“', '', 'E-Mail: ' . $email];
+        foreach ($payload as $key => $value) {
+            if (is_scalar($value) && trim((string) $value) !== '') {
+                $lines[] = (is_string($key) ? $key : 'Feld ' . $key) . ': ' . (string) $value;
+            }
+        }
+        $lines[] = '';
+        $lines[] = 'Die Person hat ihren persönlichen Link per E-Mail bekommen. Alle Anfragen: '
+            . rtrim((string) rex::getServer(), '/') . '/' . ltrim(rex_url::backendPage('klxm_restricted/share_requests', ['share_id' => (int) $share['id']], false), './');
+        try {
+            $mail = new rex_mailer();
+            foreach ($recipients as $recipient) {
+                $mail->addAddress($recipient);
+            }
+            $mail->Subject = 'Neue Anfrage: ' . $title;
+            $mail->isHTML(false);
+            $mail->Body = implode("\n", $lines);
+            $mail->send();
+        } catch (\Throwable) {
+            // Benachrichtigung ist Komfort – die Anfrage selbst ist gespeichert
+        }
+    }
+
+    /** Schutzfelder von upkeep (ab 3.4) für eigene Formulare – leer ohne upkeep */
+    private static function upkeepFormFields(string $formName): string
+    {
+        $class = '\\KLXM\\Upkeep\\FormProtection';
+        if (!rex_addon::get('upkeep')->isAvailable() || !class_exists($class) || !method_exists($class, 'fields')) {
+            return '';
+        }
+
+        return (string) $class::fields($formName);
+    }
+
+    /**
+     * Prüfung durch upkeep: null = in Ordnung (oder upkeep fehlt), sonst die Meldung für den Besucher
+     *
+     * @param list<mixed> $texts
+     */
+    private static function upkeepFormCheck(string $formName, array $texts): ?string
+    {
+        $class = '\\KLXM\\Upkeep\\FormProtection';
+        if (!rex_addon::get('upkeep')->isAvailable() || !class_exists($class) || !method_exists($class, 'check')) {
+            return null;
+        }
+        $result = $class::check($formName, $texts);
+
+        return ($result['ok'] ?? true) ? null : (string) ($result['message'] ?? 'Die Anfrage konnte nicht gesendet werden.');
     }
 
     private static function sendShareRequestMail(string $email, string $articleUrl, string $shareUrl, int $validDays): bool
@@ -2175,6 +2262,8 @@ class BoardShareService
         }
 
         $html .= '<form method="post" action="">';
+        // Spamschutz von upkeep (ab 3.4), wenn installiert: unsichtbare Felder, Prüfung in processShareRequestForm()
+        $html .= self::upkeepFormFields('klxm_share_request_' . $shareId);
         $html .= '<input type="hidden" name="klxm_board_share_request" value="1">';
         $html .= '<input type="hidden" name="_csrf_token" value="' . htmlspecialchars($csrf->getValue()) . '">';
         $html .= '<input type="hidden" name="request_form_nonce" value="' . htmlspecialchars($guard['nonce']) . '">';
@@ -3170,10 +3259,189 @@ class BoardShareService
         );
     }
 
+    /**
+     * Schnell-Link (aus mediaplace): eigene, schlichte Seite ohne Ausgabeseite und ohne Modul –
+     * index.php?klxm_board_share=TOKEN. Passwort, Ablauf, Download-Statistik und zentrale Rechtsangaben wie bei
+     * Freigaben; Downloads laufen über handleFrontendDownloadRequest().
+     */
     public static function handleFrontendDirectShareRequest(): bool
     {
-        // Klassische Direktfreigaben sind abgeschaltet.
-        return false;
+        $token = trim(rex_request::get('klxm_board_share', 'string', ''));
+        if ($token === '') {
+            return false;
+        }
+        $share = self::findByToken($token);
+        if ($share === null || ($share['share_mode'] ?? '') !== self::QUICK_MODE) {
+            return false;
+        }
+
+        rex_login::startSession();
+        $access = self::resolveGuestAccessContext($token, null);
+        $passwordUnlocked = (bool) $access['password_unlocked'];
+        $sessionKey = 'klxm_restricted_file_share_auth_' . (int) $share['id'];
+        $passwordUnlocked = $passwordUnlocked || rex_session($sessionKey, 'int', 0) === 1;
+        $passwordError = '';
+        if ((string) ($share['password_hash'] ?? '') !== '' && !$passwordUnlocked) {
+            $submitted = rex_request::post('klxm_board_share_password', 'string', '');
+            if ($submitted !== '') {
+                if (password_verify($submitted, (string) $share['password_hash'])) {
+                    rex_set_session($sessionKey, 1);
+                    $passwordUnlocked = true;
+                } else {
+                    $passwordError = 'Das Passwort ist nicht korrekt.';
+                }
+            }
+        }
+
+        rex_response::cleanOutputBuffers();
+        rex_response::sendCacheControl('no-store, private');
+        header('X-Robots-Tag: noindex, nofollow');
+
+        if ((int) ($share['status'] ?? 0) !== 1 || self::isExpired($share) || self::hasDownloadLimitReached($share)) {
+            rex_response::setStatus(rex_response::HTTP_FORBIDDEN);
+            echo self::renderQuickPage($share, '', '<div class="kq-state"><span class="kq-state-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7v5l3 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span><h2>Link nicht mehr gültig</h2><p>Dieser Link ist abgelaufen oder wurde deaktiviert. Bitte fragen Sie beim Absender nach einem neuen Link.</p></div>', false);
+            return true;
+        }
+        if ((string) ($share['password_hash'] ?? '') !== '' && !$passwordUnlocked) {
+            $body = '<div class="kq-state"><span class="kq-state-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span><h2>Geschützte Dateien</h2><p>Bitte geben Sie das Passwort ein, das Sie vom Absender erhalten haben.</p>'
+                . ($passwordError !== '' ? '<p class="kq-error" role="alert">' . htmlspecialchars($passwordError) . '</p>' : '')
+                . '<form method="post" class="kq-password"><label class="kq-visually-hidden" for="kq-password">Passwort</label>'
+                . '<input id="kq-password" type="password" name="klxm_board_share_password" placeholder="Passwort" required autocomplete="current-password" autofocus>'
+                . '<button type="submit" class="kq-button">Öffnen</button></form></div>';
+            echo self::renderQuickPage($share, '', $body, false);
+            return true;
+        }
+
+        $downloadable = self::collectDownloadableFilenames($share);
+        $cards = '';
+        $count = 0;
+        $totalBytes = 0;
+        foreach (self::getDisplayGroups($share) as $group) {
+            foreach ($group['files'] as $file) {
+                $filename = (string) $file['filename'];
+                $title = trim((string) ($file['title'] ?? '')) !== '' ? (string) $file['title'] : $filename;
+                $ext = strtolower((string) pathinfo($filename, PATHINFO_EXTENSION));
+                $bytes = (int) ($file['filesize'] ?? 0);
+                $available = in_array($filename, $downloadable, true);
+                ++$count;
+                $totalBytes += $bytes;
+                $isImage = in_array($ext, ['jpg', 'jpeg', 'png', 'gif', 'webp', 'avif'], true);
+                $thumb = $isImage
+                    ? '<img src="' . htmlspecialchars(self::buildShareUrl($share, $token, ['klxm_board_share_download' => 'preview', 'file' => $filename])) . '" alt="" loading="lazy">'
+                    : '<span class="kq-type kq-type--' . htmlspecialchars(self::quickTypeClass($ext)) . '">' . htmlspecialchars(strtoupper($ext !== '' ? mb_substr($ext, 0, 4) : 'DATEI')) . '</span>';
+                $action = self::buildShareUrl($share, $token, ['klxm_board_share_download' => 'file', 'file' => $filename]);
+                $cards .= '<li class="kq-file">'
+                    . '<span class="kq-thumb">' . $thumb . '</span>'
+                    . '<span class="kq-file-text"><span class="kq-file-name">' . htmlspecialchars($title) . '</span>'
+                    . '<span class="kq-file-meta">' . htmlspecialchars(strtoupper($ext)) . ' · ' . htmlspecialchars(self::formatBytes($bytes)) . '</span></span>'
+                    . ($available
+                        ? '<form method="post" action="' . htmlspecialchars($action) . '"><button type="submit" name="file" value="' . htmlspecialchars($filename) . '" class="kq-download" aria-label="' . htmlspecialchars('Herunterladen: ' . $title) . '">'
+                            . '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 19h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Laden</span></button></form>'
+                        : '<span class="kq-file-off">nicht mehr verfügbar</span>')
+                    . '</li>';
+            }
+        }
+
+        $meta = $count . ($count === 1 ? ' Datei' : ' Dateien') . ' · ' . self::formatBytes($totalBytes);
+        if (($share['expires_at'] ?? null) !== null && (string) $share['expires_at'] !== '') {
+            $meta .= '<span class="kq-chip">bis ' . htmlspecialchars(date('d.m.Y', (int) strtotime((string) $share['expires_at']))) . '</span>';
+        }
+        $body = self::consumeShareUiMessageHtml((int) $share['id']);
+        if (trim((string) ($share['description'] ?? '')) !== '') {
+            $body .= '<aside class="kq-message"><p>' . nl2br(htmlspecialchars((string) $share['description'])) . '</p></aside>';
+        }
+        if ($count > 1 && (int) ($share['allow_zip'] ?? 0) === 1) {
+            $body .= '<a class="kq-button kq-zip" href="' . htmlspecialchars(self::buildShareUrl($share, $token, ['klxm_board_share_download' => 'zip_all'])) . '">'
+                . '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 19h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+                . 'Alle herunterladen <small>ZIP</small></a>';
+        }
+        $body .= $cards !== '' ? '<ul class="kq-files">' . $cards . '</ul>' : '<p class="kq-state">Keine Dateien verfügbar.</p>';
+        echo self::renderQuickPage($share, $meta, $body, true);
+
+        return true;
+    }
+
+    public const QUICK_MODE = 'quick';
+
+    private static function quickTypeClass(string $ext): string
+    {
+        return match (true) {
+            in_array($ext, ['pdf'], true) => 'pdf',
+            in_array($ext, ['doc', 'docx', 'odt', 'rtf', 'txt'], true) => 'doc',
+            in_array($ext, ['xls', 'xlsx', 'ods', 'csv'], true) => 'sheet',
+            in_array($ext, ['ppt', 'pptx', 'odp', 'key'], true) => 'slides',
+            in_array($ext, ['zip', 'rar', '7z', 'gz', 'tar'], true) => 'archive',
+            in_array($ext, ['mp4', 'mov', 'webm', 'm4v', 'avi'], true) => 'video',
+            in_array($ext, ['mp3', 'wav', 'm4a', 'ogg', 'flac', 'aac'], true) => 'audio',
+            in_array($ext, ['svg', 'eps', 'ai', 'tif', 'tiff', 'psd'], true) => 'image',
+            default => 'file',
+        };
+    }
+
+    /** Eigenständige Seite für Schnell-Links: ohne Template, ohne UIkit, ohne Inline-Code (CSP) */
+    private static function renderQuickPage(array $share, string $meta, string $body, bool $wide): string
+    {
+        $branding = self::getShareBranding();
+        $title = trim((string) ($share['title'] ?? '')) !== '' ? (string) $share['title'] : 'Geteilte Dateien';
+        $css = rex_url::addonAssets('klxm_restricted', 'quick-share.css') . '?v=' . rex_addon::get('klxm_restricted')->getVersion();
+        $legal = '';
+        foreach (self::legalLinks($share) as $link) {
+            $legal .= '<a href="' . htmlspecialchars($link['url']) . '">' . htmlspecialchars($link['label']) . '</a>';
+        }
+        $brandTitle = trim((string) ($branding['title'] ?? ''));
+        $brand = '<p class="kq-brand">' . ($brandTitle !== '' ? htmlspecialchars($brandTitle) . ' teilt Dateien mit Ihnen' : 'Dateien für Sie') . '</p>';
+
+        return '<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
+            . '<meta name="robots" content="noindex, nofollow"><meta name="referrer" content="no-referrer"><title>' . htmlspecialchars($title) . '</title>'
+            . '<link rel="stylesheet" href="' . htmlspecialchars($css) . '"></head><body class="kq">'
+            . '<main class="kq-card' . ($wide ? '' : ' kq-card--narrow') . '">'
+            . '<header class="kq-head">' . $brand . '<h1>' . htmlspecialchars($title) . '</h1>' . ($meta !== '' ? '<p class="kq-meta">' . $meta . '</p>' : '') . '</header>'
+            . $body . '</main>'
+            . ($legal !== '' ? '<footer class="kq-legal">' . $legal . '</footer>' : '')
+            . '</body></html>';
+    }
+
+    /**
+     * Schnell-Link anlegen: Dateien aus beliebigen Kategorien, optional Passwort und Ablauf
+     *
+     * @param list<string> $files
+     * @return array{id: int, token: string}
+     */
+    public static function createQuickShare(array $files, string $title, ?string $password, ?string $expiresAt, bool $allowZip, string $createdBy, string $note = ''): array
+    {
+        $files = array_values(array_filter(array_unique($files), static fn (string $f): bool => basename($f) === $f && \rex_media::get($f) !== null));
+        $token = self::createShare('article', 0, 'categorized', 0, [], [], [['name' => 'Dateien', 'source' => 'manual', 'media_category_id' => 0, 'files' => $files]],
+            false, 3, [], null, $title !== '' ? $title : null, trim($note) !== '' ? trim($note) : null, $allowZip, $password !== '' ? $password : null, $expiresAt, null, [], $createdBy);
+        $id = self::idForToken($token);
+        rex_sql::factory()->setQuery('UPDATE ' . rex::getTable('klxm_restricted_file_share') . ' SET share_mode = ? WHERE id = ?', [self::QUICK_MODE, $id]);
+
+        return ['id' => $id, 'token' => $token];
+    }
+
+    /** Schnell-Link ändern: Titel, Passwort (leer = unverändert), Ablauf, ZIP, aktiv */
+    public static function updateQuickShare(int $id, string $title, ?string $password, bool $clearPassword, ?string $expiresAt, bool $allowZip, bool $active, string $note = ''): void
+    {
+        $sql = rex_sql::factory();
+        $sql->setTable(rex::getTable('klxm_restricted_file_share'));
+        $sql->setWhere('id = :id AND share_mode = :mode', ['id' => $id, 'mode' => self::QUICK_MODE]);
+        $sql->setValue('title', $title);
+        $sql->setValue('description', trim($note));
+        $sql->setValue('expires_at', $expiresAt);
+        $sql->setValue('allow_zip', $allowZip ? 1 : 0);
+        $sql->setValue('status', $active ? 1 : 0);
+        if ($clearPassword) {
+            $sql->setValue('password_hash', '');
+        } elseif ($password !== null && $password !== '') {
+            $sql->setValue('password_hash', password_hash($password, PASSWORD_DEFAULT));
+        }
+        $sql->setValue('updatedate', rex_sql::datetime(time()));
+        $sql->update();
+    }
+
+    /** Absolute Adresse eines Schnell-Links */
+    public static function quickShareUrl(string $token): string
+    {
+        return rtrim((string) rex::getServer(), '/') . '/index.php?' . http_build_query(['klxm_board_share' => $token], '', '&');
     }
 
     /**
@@ -3428,7 +3696,7 @@ class BoardShareService
                     $path = $requestPath;
                 }
             }
-            return $path . '?' . http_build_query($query);
+            return $path . '?' . http_build_query($query, '', '&');
         }
 
         return self::buildArticleSharePath($articleId, $query);
@@ -3486,7 +3754,7 @@ class BoardShareService
             $path = '/index.php';
         }
 
-        return $path . '?' . http_build_query(array_merge(['klxm_board_share' => $token], $params));
+        return $path . '?' . http_build_query(array_merge(['klxm_board_share' => $token], $params), '', '&');
     }
 
     /**
@@ -3498,7 +3766,7 @@ class BoardShareService
         if ($articleId <= 0) {
             $path = self::normalizeFrontendPath(rex_url::frontendController([], false));
 
-            return $path . '?' . http_build_query($query);
+            return $path . '?' . http_build_query($query, '', '&');
         }
 
         return self::buildArticleSharePath($articleId, $query);
@@ -3520,7 +3788,7 @@ class BoardShareService
             $path = self::normalizeFrontendPath(rex_url::frontendController([], false));
         }
 
-        return $path . '?' . http_build_query($query);
+        return $path . '?' . http_build_query($query, '', '&');
     }
 
     private static function normalizeFrontendPath(string $path): string

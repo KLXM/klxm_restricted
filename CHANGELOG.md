@@ -4,6 +4,18 @@ Alle nennenswerten Änderungen an diesem Addon werden in dieser Datei dokumentie
 
 ## [Unreleased]
 
+## [2.3.0] - 2026-12-03
+
+### Neu
+- **Schnell teilen** aus mediaplace (Mehrfachauswahl und Detailfenster): Link ohne Ausgabeseite, optional Passwort, Gültigkeit (7/30/90 Tage, unbegrenzt) und kurzer Hinweis. Eigene, moderne Seite für die Empfänger (ohne Template und UIkit, mobil, dunkler Modus, Vorschaubilder, „Alle herunterladen“ als ZIP); in der Liste als „Schnell-Link“ bearbeitbar.
+- **Rechtliches zentral** (Einstellungen): Impressum, Datenschutz, AGB als Seite oder Adresse – für Schnell-Links und als Standard aller Freigaben; je Freigabe überschreibbar.
+- **Benachrichtigung bei neuer Anfrage** an eine oder mehrere Adressen (Einstellungen → Anfragen).
+- **Spamschutz durch upkeep** (ab 3.4) für das Anfrageformular, wenn installiert.
+
+### Behoben
+- Downloads passwortgeschützter Freigaben wurden abgelehnt: der Download-Weg berücksichtigte das in der Sitzung eingegebene Passwort nicht.
+- Links mit `&amp;` statt `&` (Trenner aus der PHP-Konfiguration) – betraf Download- und Pastebin-Adressen.
+
 ## [2.2.0] - 2026-12-03
 
 ### Neu

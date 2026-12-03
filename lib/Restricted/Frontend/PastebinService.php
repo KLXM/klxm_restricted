@@ -423,7 +423,7 @@ class PastebinService
      */
     private static function buildPasteLink(string $token, array $params = []): string
     {
-        return '?' . http_build_query(array_merge(['klxm_paste' => $token], $params));
+        return '?' . http_build_query(array_merge(['klxm_paste' => $token], $params), '', '&');
     }
 
     private static function renderTopBar(string $lang, string $uiTheme, string $token): string
@@ -621,6 +621,6 @@ class PastebinService
             $params['klxm_theme'] = $rawTheme;
         }
 
-        rex_response::sendRedirect('?' . http_build_query($params));
+        rex_response::sendRedirect('?' . http_build_query($params, '', '&'));
     }
 }
