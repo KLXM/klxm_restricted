@@ -62,3 +62,9 @@ body.rex-theme-dark .klxm-share-actions { background: rgba(32, 43, 53, .96); bor
 body.rex-theme-dark .klxm-stats-tile { background: #1d2731; border-color: #3b4652; }
 body.rex-theme-dark .klxm-stats-value { color: #e1e7ee; }
 body.rex-theme-dark .klxm-stats-bar-track { background: #3b4652; }
+
+/* Schnell teilen */
+.klxm-quick { max-width: 960px; }
+.klxm-quick-files { list-style: none; margin: 0; padding: 0; }
+.klxm-quick-files li { padding: 6px 0; border-bottom: 1px solid #eef0f3; }
+.klxm-quick-files li:last-child { border-bottom: 0; }

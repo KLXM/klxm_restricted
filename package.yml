@@ -1,5 +1,5 @@
 package: klxm_restricted
-version: '2.2.0'
+version: '2.3.0'
 author: KLXM
 supportpage: https://github.com/KLXM/klxm_restricted
 name: KLXM Restricted (Zentrale Rechte- und Benutzerverwaltung)
@@ -72,6 +72,11 @@ pages:
         title: Dateiablage teilen
         perm: klxm_restricted[share]
         icon: rex-icon fa-files-o
+    mediapool/klxm_restricted_quick_share:
+        title: Schnell teilen
+        perm: klxm_restricted[share]
+        icon: rex-icon fa-link
+        hidden: true
 
 permissions:
     - klxm_restricted[share]

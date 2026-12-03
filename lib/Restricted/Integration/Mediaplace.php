@@ -34,6 +34,13 @@ final class Mediaplace
         rex_extension::register('MEDIAPLACE_BATCH_ACTIONS', static function (rex_extension_point $ep): array {
             $actions = (array) $ep->getSubject();
             $actions[] = [
+                'label' => 'Schnell teilen',
+                'icon' => 'fa-solid fa-link',
+                'url' => rex_url::backendController(['page' => 'mediapool/klxm_restricted_quick_share'], false),
+                'param' => 'files',
+                'target' => '_blank',
+            ];
+            $actions[] = [
                 'label' => 'Freigabe erstellen',
                 'icon' => 'fa-solid fa-share-nodes',
                 'url' => self::newShareUrl(),
@@ -146,7 +153,11 @@ final class Mediaplace
             }
             $html .= '</ul>';
         }
-        $html .= '<div class="mp-video-tools"><a class="mp-video-tool" href="' . rex_escape(self::newShareUrl(['files' => $filename])) . '" target="_blank" rel="noopener"><i class="fa-solid fa-share-nodes" aria-hidden="true"></i> Freigabe erstellen</a></div>';
+        $quickUrl = rex_url::backendController(['page' => 'mediapool/klxm_restricted_quick_share', 'files' => $filename], false);
+        $html .= '<div class="mp-video-tools">'
+            . '<a class="mp-video-tool" href="' . rex_escape($quickUrl) . '" target="_blank" rel="noopener" title="Link, optional mit Passwort – ohne Ausgabeseite"><i class="fa-solid fa-link" aria-hidden="true"></i> Schnell teilen</a>'
+            . '<a class="mp-video-tool" href="' . rex_escape(self::newShareUrl(['files' => $filename])) . '" target="_blank" rel="noopener" title="Freigabe mit Ausgabeseite, Anfrageformular und allen Optionen"><i class="fa-solid fa-share-nodes" aria-hidden="true"></i> Freigabe</a>'
+            . '</div>';
         $html .= '</div>';
 
         return $html;

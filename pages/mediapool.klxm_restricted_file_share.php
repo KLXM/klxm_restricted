@@ -1123,6 +1123,12 @@ if ($shares === []) {
             $relative = BoardShareService::buildPublicShareUrl($shareModeRow, $articleId, $tokenPlain);
             $shareUrl = rtrim((string) rex::getServer(), '/') . $relative;
         }
+        // Schnell-Link: eigene Seite, eigene Bearbeitung
+        $isQuick = ($share['share_mode'] ?? '') === BoardShareService::QUICK_MODE;
+        if ($isQuick) {
+            $editUrl = rex_url::backendController(['page' => 'mediapool/klxm_restricted_quick_share', 'share_id' => $shareIdRow]);
+            $shareUrl = $tokenPlain !== '' ? BoardShareService::quickShareUrl($tokenPlain) : '';
+        }
 
         $statsUrl = rex_url::backendController([
             'page' => 'klxm_restricted/share_requests',
@@ -1160,11 +1166,13 @@ if ($shares === []) {
         echo '<td>';
         echo '<strong>' . htmlspecialchars((string) ($share['title'] ?? '')) . '</strong><br>';
         echo '<small class="text-muted">'
-            . 'Seitengebunden'
-            . ' | '
-            . htmlspecialchars((string) ($share['source_mode'] ?? ''))
-            . ' | Kat. ' . (int) ($share['media_category_id'] ?? 0)
-            . ' | ' . htmlspecialchars($articleLabel)
+            . ($isQuick
+                ? '<i class="rex-icon fa-link"></i> Schnell-Link · ' . count(BoardShareService::filesOfShare($share)) . ' Datei(en)' . ((string) ($share['password_hash'] ?? '') !== '' ? ' · mit Passwort' : '') . ((int) ($share['status'] ?? 0) !== 1 ? ' · deaktiviert' : '')
+                : 'Seitengebunden'
+                    . ' | '
+                    . htmlspecialchars((string) ($share['source_mode'] ?? ''))
+                    . ' | Kat. ' . (int) ($share['media_category_id'] ?? 0)
+                    . ' | ' . htmlspecialchars($articleLabel))
             . '</small>';
         echo '</td>';
         echo '<td>';

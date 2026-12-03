@@ -63,6 +63,21 @@ $field = $form->addCheckboxField('require_email_verification');
 $field->setLabel('E-Mail-Verifizierung erforderlich');
 $field->addOption('Neue Nutzer müssen E-Mail-Adresse bestätigen', '1');
 
+$form->addFieldset('Anfragen');
+$field = $form->addInputField('text', 'share_request_notify_email', null, ['class' => 'form-control', 'placeholder' => 'presse@example.org']);
+$field->setLabel('Benachrichtigung bei neuer Anfrage an');
+$field->setNotice('Eine oder mehrere Adressen (mit Komma getrennt). Bei jeder Anfrage über das Formular einer Freigabe kommt eine kurze Mail mit Freigabe, E-Mail und Angaben. Leer = keine Benachrichtigung; die Anfragen stehen immer unter Medienstatistik.');
+
+$form->addFieldset('Rechtliches für Freigaben');
+foreach (['imprint' => 'Impressum', 'privacy' => 'Datenschutzerklärung', 'terms' => 'AGB / Nutzungsbedingungen'] as $legalKey => $legalLabel) {
+    $field = $form->addLinkmapField('legal_' . $legalKey . '_article');
+    $field->setLabel($legalLabel . ' – Seite');
+    $field = $form->addInputField('text', 'legal_' . $legalKey . '_url', null, ['class' => 'form-control', 'placeholder' => 'https://…']);
+    $field->setLabel($legalLabel . ' – oder Adresse');
+}
+$field = $form->addRawField('<p class="help-block">Gilt für Schnell-Links aus mediaplace und als Standard für alle Freigaben; eine Freigabe kann eigene Angaben haben. Die Adresse hat Vorrang vor der Seite.</p>');
+
+$form->addFieldset('Schutz');
 $field = $form->addCheckboxField('protect_direct_media');
 $field->setLabel('Direktzugriff auf /media/ schützen');
 $field->addOption('Dateien aus geschützten Medienkategorien auch beim direkten Aufruf /media/datei prüfen (Apache)', '1');

@@ -14,6 +14,7 @@ KLXM Restricted ist eine leichte Alternative zu YCom für typische Freigabe- und
 
 ## Inhalt
 
+- [Schnell teilen – nur Link](#schnell-teilen--nur-link)
 - [Dateien teilen in drei Schritten](#dateien-teilen-in-drei-schritten)
 - [Aus mediaplace teilen](#aus-mediaplace-teilen)
 - [Einstellungen je Freigabe](#einstellungen-je-freigabe)
@@ -24,6 +25,30 @@ KLXM Restricted ist eine leichte Alternative zu YCom für typische Freigabe- und
 - [Weitere Funktionen](#weitere-funktionen)
 - [Installation und Voraussetzungen](#installation-und-voraussetzungen)
 - [Für Entwickler](#für-entwickler)
+
+## Schnell teilen – nur Link
+
+Für „kurz ein paar Dateien schicken“ reicht ein Link, optional mit Passwort – ohne Ausgabeseite und ohne Modul:
+
+1. In mediaplace Dateien auswählen (oder eine Datei öffnen) und **Schnell teilen** wählen.
+2. Titel, optional Passwort, Gültigkeit (7, 30, 90 Tage oder unbegrenzt) und einen kurzen Hinweis für die Empfänger
+   eintragen, **Link erstellen**.
+3. Link kopieren und verschicken – das Passwort am besten auf anderem Weg (z. B. telefonisch).
+
+| Erstellen | Was die Empfänger sehen |
+|---|---|
+| ![Schnell teilen: Titel, Passwort, Gültigkeit, Hinweis](https://raw.githubusercontent.com/KLXM/klxm_restricted/assets/backend-schnell-formular.png) | ![Seite für die Empfänger: Hinweis, Alle herunterladen, Dateien mit Vorschau](https://raw.githubusercontent.com/KLXM/klxm_restricted/assets/frontend-schnell.png) |
+
+Die Empfänger sehen eine eigene, schlichte Seite (`/index.php?klxm_board_share=…`) – unabhängig vom Layout der Website,
+auf Handy und im dunklen Modus gut lesbar: Absender, Titel, Hinweis, „Alle herunterladen“ als ZIP und die Dateien mit
+Vorschaubild oder Dateityp. Darunter **Impressum** und **Datenschutz** aus den Einstellungen
+(*Rechtliches für Freigaben*). Ist ein Passwort gesetzt, kommt vorher eine kurze Abfrage.
+
+![Passwort-Abfrage auf dem Handy](https://raw.githubusercontent.com/KLXM/klxm_restricted/assets/frontend-schnell-passwort.png)
+
+Schnell-Links stehen mit allen anderen Freigaben in der Liste (Markierung „Schnell-Link“); dort lassen sie sich
+bearbeiten (Titel, Hinweis, Passwort, Gültigkeit, aktiv/aus). Downloads zählen in der Medienstatistik wie bei jeder
+Freigabe. Für Anfrageformular, Statistik-Angaben, AGB-Bestätigung oder eigene Rubriken eine vollständige Freigabe anlegen.
 
 ## Dateien teilen in drei Schritten
 
@@ -83,8 +108,9 @@ Beides erscheint nur für Benutzer mit dem Recht `klxm_restricted[share]`.
 
 ## Impressum, Datenschutz und AGB
 
-Für Freigaben an Kunden, Partner oder Presse lassen sich je Freigabe **Impressum**, **Datenschutzerklärung** und
-**AGB / Nutzungsbedingungen** hinterlegen – als Seite der Website oder als Adresse (die Adresse hat Vorrang). Die Links
+**Zentral** unter *Einstellungen → Rechtliches für Freigaben*: gilt für Schnell-Links und als Standard für alle
+Freigaben. **Je Freigabe** lassen sich **Impressum**, **Datenschutzerklärung** und
+**AGB / Nutzungsbedingungen** abweichend hinterlegen – als Seite der Website oder als Adresse (die Adresse hat Vorrang). Die Links
 erscheinen im Fuß der Freigabe, des Anfrageformulars und der Passwort-Abfrage. Alles ist optional.
 
 ![Abschnitt „Rechtliches“ einer Freigabe](https://raw.githubusercontent.com/KLXM/klxm_restricted/assets/backend-rechtliches.png)
@@ -104,6 +130,12 @@ bekommt die Person einen **persönlichen Link per E-Mail**, der eine einstellbar
 - Eigener Hinweistext über dem Formular.
 - Schutz vor Spam und Missbrauch: Prüftoken, Zeitfenster, versteckte Felder (Honeypot), Wartezeit je E-Mail und IP.
 - Absender, Logo und Fußtext der E-Mail stellt ihr unter *KLXM Restricted → Einstellungen* ein.
+- **Benachrichtigung:** Unter *Einstellungen → Anfragen* eine oder mehrere Adressen eintragen – bei jeder Anfrage kommt
+  eine kurze Mail mit Freigabe, E-Mail und Angaben. Gespeichert sind alle Anfragen ohnehin unter *Medienstatistik*
+  (Tabelle und CSV).
+- **Spamschutz mit upkeep:** Ist [upkeep](https://github.com/KLXM/upkeep) ab 3.4 installiert und der Formularschutz an,
+  prüft upkeep jede Anfrage unsichtbar mit (Zeitsiegel, Proof-of-Work, Interaktion, Bot- und KI-Erkennung, Inhalt,
+  Rate-Limit). Abgewiesene Anfragen stehen in upkeep unter *Formulare*, Formularname `klxm_share_request_{ID}`.
 
 ![Anfrageformular mit E-Mail und eigenem Feld „Firma“](https://raw.githubusercontent.com/KLXM/klxm_restricted/assets/frontend-anfrage.png)
 
