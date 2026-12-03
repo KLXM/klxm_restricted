@@ -21,7 +21,7 @@ $yform = new rex_yform_manager();
 $table = rex_yform_manager_table::get($tableName);
 if ($table) {
     $yform->setTable($table);
-    $yform->setLinkVars(['page' => 'klxm_restricted/roles']);
+    $yform->setLinkVars(['page' => 'klxm_restricted/access/roles']);
     echo $yform->getDataPage();
 } else {
     echo rex_view::error('YForm Tabelle "' . $tableName . '" nicht gefunden. Bitte AddOn neu installieren.');

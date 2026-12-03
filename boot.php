@@ -113,7 +113,11 @@ if (rex::isBackend() && rex::getUser()) {
     Integration\Mediaplace::register();
     // Datenschutz: Anonymisierung auch ohne Cronjob, höchstens einmal am Tag
     Media\RequestPrivacy::runDaily();
-    if (in_array(\rex_be_controller::getCurrentPage(), ['mediapool/klxm_restricted_file_share', 'mediapool/klxm_restricted_quick_share', 'klxm_restricted/share_requests'], true)) {
+    if (str_starts_with(\rex_be_controller::getCurrentPage() . '/', 'klxm_restricted/')) {
+        $kxAddon = rex_addon::get('klxm_restricted');
+        rex_view::addCssFile($kxAddon->getAssetsUrl('backend.css') . '?v=' . $kxAddon->getVersion());
+    }
+    if (in_array(\rex_be_controller::getCurrentPage(), ['klxm_restricted/shares/list', 'klxm_restricted/shares/quick', 'klxm_restricted/folders', 'klxm_restricted/shares/stats'], true)) {
         $shareAddon = rex_addon::get('klxm_restricted');
         rex_view::addCssFile($shareAddon->getAssetsUrl('file-share.css') . '?v=' . $shareAddon->getVersion());
     }
@@ -143,29 +147,33 @@ if (rex::isBackend() && rex::getUser()) {
             $pageObject->setTitle($customMenuTitle);
         }
 
-        if (!rex_addon::get('ycom')->isAvailable()) {
+        if (!$pageObject instanceof rex_be_page) {
             return;
         }
+        $user = rex::getUser();
 
-        $allowedSubpages = ['matrix', 'share_requests', 'pastebin', 'settings', 'editorial', 'help'];
+        // Wer nur Ordner schützen darf (ohne Teilen), kommt trotzdem ins AddOn – zu „Geschützte Ordner“
+        if ($user !== null && !$user->isAdmin() && !$user->hasPerm('klxm_restricted[share]') && $user->hasPerm('klxm_restricted[protect]')) {
+            $pageObject->setRequiredPermissions('klxm_restricted[protect]');
+        }
 
-        $filter = static function ($page) use ($allowedSubpages): void {
-            if (!$page instanceof rex_be_page) {
-                return;
-            }
+        // Mit YCom übernimmt YCom Benutzer, Rollen und Anmeldung – hier bleiben die medienbezogenen Seiten
+        $ycomHidden = rex_addon::get('ycom')->isAvailable() ? ['access/roles', 'access/users', 'access/sessions', 'access/requests', 'settings/setup'] : [];
 
+        // Unterseiten ohne Recht ausblenden, damit die erste sichtbare Seite auch geöffnet werden kann
+        $filter = static function (rex_be_page $page, string $prefix) use (&$filter, $user, $ycomHidden): void {
             $subpages = $page->getSubpages();
             foreach ($subpages as $key => $subpage) {
-                $subpageKey = (string) $subpage->getKey();
-                if (!in_array($subpageKey, $allowedSubpages, true)) {
+                $path = ltrim($prefix . '/' . $subpage->getKey(), '/');
+                if (in_array($path, $ycomHidden, true) || ($user !== null && !$subpage->checkPermission($user))) {
                     unset($subpages[$key]);
+                    continue;
                 }
+                $filter($subpage, $path);
             }
-
             $page->setSubpages($subpages);
         };
-
-        $filter(rex_be_controller::getPageObject('klxm_restricted'));
+        $filter($pageObject, '');
     });
 
     // Inject Matrix JS logic only on the respective backend page
@@ -187,19 +195,19 @@ if (rex::isBackend() && rex::getUser()) {
             }
         };
 
-        if ($currentPage === 'klxm_restricted/matrix') {
+        if ($currentPage === 'klxm_restricted/access/matrix') {
             $syncAsset('matrix.js');
             rex_view::addJsFile($addon->getAssetsUrl('matrix.js'));
         }
 
-        if ($currentPage === 'mediapool/klxm_restricted_file_share') {
+        if ($currentPage === 'klxm_restricted/shares/list') {
             $syncAsset('share-links.js');
             $syncAsset('file-share.js');
             rex_view::addJsFile($addon->getAssetsUrl('share-links.js'));
             rex_view::addJsFile($addon->getAssetsUrl('file-share.js'));
         }
 
-        if ($currentPage === 'klxm_restricted/share_requests') {
+        if ($currentPage === 'klxm_restricted/shares/stats') {
             $syncAsset('share-requests.js');
             $echartsAddon = rex_addon::get('echarts');
             if ($echartsAddon->isAvailable()) {
@@ -407,7 +415,7 @@ if (rex::isFrontend()) {
 
         $byName = $auth->getImpersonatedByName();
         $stopUrl = rex_url::backendController(array_merge([
-            'page' => 'klxm_restricted/users',
+            'page' => 'klxm_restricted/access/users',
             'func' => 'klxm_stop_impersonate',
         ], rex_csrf_token::factory('klxm_restricted_impersonate')->getUrlParams()));
 

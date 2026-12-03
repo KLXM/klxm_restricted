@@ -412,7 +412,7 @@ if ($func === 'export_pdf' && $hasPdfOut) {
 }
 
 echo '<form method="get" class="form-inline" style="margin-bottom:15px;">';
-echo '<input type="hidden" name="page" value="klxm_restricted/share_requests">';
+echo '<input type="hidden" name="page" value="klxm_restricted/shares/stats">';
 echo '<div class="form-group" style="margin-right:8px;">';
 echo '<label for="share_id" style="margin-right:8px;">Freigabe</label>';
 echo '<select class="form-control" id="share_id" name="share_id">';
@@ -442,7 +442,7 @@ echo '<p class="help-block" style="margin-top:0;">Hinweis: Der PDF-Bericht wird 
 if ($shareIdFilter > 0) {
     echo Media\ShareStatistics::render($shareIdFilter, $fromDate, $toDate);
     $surveyCsvUrl = rex_url::backendController(array_merge([
-        'page' => 'klxm_restricted/share_requests',
+        'page' => 'klxm_restricted/shares/stats',
         'func' => 'export_survey_csv',
         'share_id' => $shareIdFilter,
         'from_date' => $fromDate,
@@ -648,7 +648,7 @@ $renderTopFilePreview = static function (string $filename, string $displayName) 
 };
 
 $exportUrl = rex_url::backendController(array_merge([
-    'page' => 'klxm_restricted/share_requests',
+    'page' => 'klxm_restricted/shares/stats',
     'func' => 'export_csv',
     'share_id' => $shareIdFilter,
     'from_date' => $fromDate,
@@ -656,7 +656,7 @@ $exportUrl = rex_url::backendController(array_merge([
 ], $csrf->getUrlParams()));
 
 $exportRequestsUrl = rex_url::backendController(array_merge([
-    'page' => 'klxm_restricted/share_requests',
+    'page' => 'klxm_restricted/shares/stats',
     'func' => 'export_requests_csv',
     'share_id' => $shareIdFilter,
     'from_date' => $fromDate,
@@ -664,7 +664,7 @@ $exportRequestsUrl = rex_url::backendController(array_merge([
 ], $csrf->getUrlParams()));
 
 $exportPdfUrl = rex_url::backendController(array_merge([
-    'page' => 'klxm_restricted/share_requests',
+    'page' => 'klxm_restricted/shares/stats',
     'func' => 'export_pdf',
     'share_id' => $shareIdFilter,
     'from_date' => $fromDate,
