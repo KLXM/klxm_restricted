@@ -76,8 +76,8 @@
         wrapper.className = 'row klxm-request-row';
         wrapper.style.marginBottom = '8px';
         wrapper.innerHTML = ''
-            + '<div class="col-sm-2"><input class="form-control" type="text" name="request_field_key[]" placeholder="key z.B. firma"></div>'
-            + '<div class="col-sm-3"><input class="form-control" type="text" name="request_field_label[]" placeholder="Label z.B. Firma"></div>'
+            + '<div class="col-sm-2"><input class="form-control" type="text" name="request_field_key[]" placeholder="Schlüssel, z. B. firma"></div>'
+            + '<div class="col-sm-3"><input class="form-control" type="text" name="request_field_label[]" placeholder="Beschriftung, z. B. Firma"></div>'
             + '<div class="col-sm-2">'
             + '  <select class="form-control" name="request_field_type[]">'
             + '    <option value="text">Text</option>'
@@ -88,14 +88,14 @@
             + '    <option value="rating">Rating (Sterne)</option>'
             + '  </select>'
             + '</div>'
-            + '<div class="col-sm-3"><input class="form-control" type="text" name="request_field_options[]" placeholder="Optionen fuer Select"></div>'
-            + '<div class="col-sm-1">'
+            + '<div class="col-sm-2"><input class="form-control" type="text" name="request_field_options[]" placeholder="Werte für Auswahl/Optionen"></div>'
+            + '<div class="col-sm-2">'
             + '  <select class="form-control" name="request_field_required[]">'
             + '    <option value="0">Optional</option>'
             + '    <option value="1">Pflicht</option>'
             + '  </select>'
             + '</div>'
-            + '<div class="col-sm-1"><button type="button" class="btn btn-default klxm-request-remove">-</button></div>';
+            + '<div class="col-sm-1"><button type="button" class="btn btn-default klxm-request-remove" title="Feld entfernen" aria-label="Feld entfernen"><i class="rex-icon fa-trash-o"></i></button></div>';
 
         return wrapper;
     }

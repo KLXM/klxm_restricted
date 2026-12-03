@@ -28,6 +28,13 @@ class PermissionManager
         $this->loadMatrix();
     }
 
+    /** Matrix nach Änderungen im selben Request neu laden */
+    public static function resetCache(): void
+    {
+        self::$isLoaded = false;
+        self::$matrixCache = [];
+    }
+
     private function loadMatrix(): void
     {
         if (self::$isLoaded) {
@@ -228,6 +235,55 @@ class PermissionManager
         }
 
         return [];
+    }
+
+    /**
+     * Schutz einer Medienkategorie für Anzeigen (mediaplace): null = frei zugänglich, sonst Rollen-Namen und die
+     * Kategorie, von der die Regel stammt (eigene oder geerbte).
+     *
+     * @return array{roles: list<string>, source_id: int, inherited: bool}|null
+     */
+    public function describeMediaCategoryProtection(int $categoryId): ?array
+    {
+        $category = $categoryId > 0 ? rex_media_category::get($categoryId) : null;
+        if (!$category) {
+            return null;
+        }
+        $tree = $category->getPathAsArray();
+        $tree[] = $categoryId;
+        foreach (array_reverse($tree) as $catId) {
+            if (empty($catId)) {
+                continue;
+            }
+            $roles = $this->getRolesForItem('media_category', (int) $catId);
+            if ($roles === []) {
+                continue;
+            }
+            if (in_array(self::ROLE_PUBLIC, $roles, true)) {
+                return null;
+            }
+
+            return ['roles' => self::roleNames($roles), 'source_id' => (int) $catId, 'inherited' => (int) $catId !== $categoryId];
+        }
+
+        return null;
+    }
+
+    /**
+     * @param list<int> $roleIds
+     * @return list<string>
+     */
+    public static function roleNames(array $roleIds): array
+    {
+        static $names = null;
+        if ($names === null) {
+            $names = [self::ROLE_LOGGED_IN => 'Alle Angemeldeten', self::ROLE_GUEST => 'Nur nicht Angemeldete', self::ROLE_PUBLIC => 'Öffentlich'];
+            foreach (\rex_sql::factory()->getArray('SELECT id, name FROM ' . \rex::getTable('klxm_restricted_role')) as $row) {
+                $names[(int) $row['id']] = (string) $row['name'];
+            }
+        }
+
+        return array_values(array_map(static fn (int $id): string => $names[$id] ?? 'Rolle #' . $id, $roleIds));
     }
 
     /**

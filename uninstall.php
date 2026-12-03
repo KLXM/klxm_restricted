@@ -9,6 +9,9 @@ use rex;
 use rex_sql;
 use rex_sql_table;
 
+// Block für den geschützten Direktzugriff aus media/.htaccess entfernen
+Media\DirectAccessGuard::remove();
+
 $tables = [
 	'klxm_restricted_matrix',
 	'klxm_restricted_media_share', // legacy table name

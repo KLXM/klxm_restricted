@@ -1,7 +1,7 @@
 package: klxm_restricted
-version: '2.0.0'
+version: '2.1.0'
 author: KLXM
-supportpage: https://github.com/FriendsOfREDAXO/klxm_restricted
+supportpage: https://github.com/KLXM/klxm_restricted
 name: KLXM Restricted (Zentrale Rechte- und Benutzerverwaltung)
 
 requires:

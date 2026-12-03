@@ -73,7 +73,23 @@ if (rex_addon::get('cronjob')->isAvailable() && !rex::isSafeMode()) {
 }
 
 // Setup in the backend navigation for admin panel
+// Direktzugriff auf /media/ schützen: Liste geschützter Dateien in media/.htaccess aktuell halten
+if (\KLXM\Restricted\Media\DirectAccessGuard::isEnabled()) {
+    foreach (['MEDIA_ADDED', 'MEDIA_UPDATED', 'MEDIA_DELETED', 'MEDIA_MOVED', 'MEDIA_CATEGORY_DELETED', 'MEDIAPLACE_MEDIA_RENAMED'] as $mediaEvent) {
+        rex_extension::register($mediaEvent, static function (rex_extension_point $ep) {
+            \KLXM\Restricted\Media\DirectAccessGuard::sync();
+            return $ep->getSubject();
+        }, rex_extension::LATE);
+    }
+}
+
 if (rex::isBackend() && rex::getUser()) {
+    // mediaplace (ab 3.7): Freigabe aus der Auswahl erstellen, Freigaben im Detailfenster
+    Integration\Mediaplace::register();
+    if ('mediapool/klxm_restricted_file_share' === \rex_be_controller::getCurrentPage()) {
+        $shareAddon = rex_addon::get('klxm_restricted');
+        rex_view::addCssFile($shareAddon->getAssetsUrl('file-share.css') . '?v=' . $shareAddon->getVersion());
+    }
     rex_extension::register('PACKAGES_INCLUDED', static function (): void {
         $addon = rex_addon::get('klxm_restricted');
         $customMenuTitle = trim((string) $addon->getConfig('backend_menu_title', ''));

@@ -110,6 +110,11 @@ rex_sql_table::get(rex::getTable('klxm_restricted_file_share'))
     ->ensureColumn(new rex_sql_column('status', 'tinyint(1)', false, '1'))
     ->ensureColumn(new rex_sql_column('created_by', 'varchar(191)', true))
     ->ensureColumn(new rex_sql_column('last_download', 'datetime', true))
+    // Rechtliches je Freigabe: Artikel (redaxo://ID) oder Adresse; AGB optional zu bestätigen
+    ->ensureColumn(new rex_sql_column('legal_imprint', 'varchar(255)', true))
+    ->ensureColumn(new rex_sql_column('legal_privacy', 'varchar(255)', true))
+    ->ensureColumn(new rex_sql_column('legal_terms', 'varchar(255)', true))
+    ->ensureColumn(new rex_sql_column('legal_terms_required', 'tinyint(1)', false, '0'))
     ->ensureColumn(new rex_sql_column('createdate', 'datetime'))
     ->ensureColumn(new rex_sql_column('updatedate', 'datetime'))
     ->ensureIndex(new rex_sql_index('idx_klxm_file_share_token', ['token_hash'], rex_sql_index::UNIQUE))
@@ -217,3 +222,6 @@ rex_sql_table::get(rex::getTable('klxm_restricted_user'))
     ->ensureColumn(new rex_sql_column('email_verification_token', 'varchar(64)', true))
     ->ensureIndex(new rex_sql_index('idx_email', ['email'], rex_sql_index::UNIQUE))
     ->ensure();
+
+// 12. Media-Manager-Typ für den geschützten Direktzugriff auf /media/ (siehe Einstellungen)
+\KLXM\Restricted\Media\DirectAccessGuard::ensureMediaType();

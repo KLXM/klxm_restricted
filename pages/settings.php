@@ -63,6 +63,11 @@ $field = $form->addCheckboxField('require_email_verification');
 $field->setLabel('E-Mail-Verifizierung erforderlich');
 $field->addOption('Neue Nutzer müssen E-Mail-Adresse bestätigen', '1');
 
+$field = $form->addCheckboxField('protect_direct_media');
+$field->setLabel('Direktzugriff auf /media/ schützen');
+$field->addOption('Dateien aus geschützten Medienkategorien auch beim direkten Aufruf /media/datei prüfen (Apache)', '1');
+$field->setNotice('Schreibt für jede geschützte Datei eine Regel in media/.htaccess, die den Aufruf über die Zugriffsprüfung leitet; alle anderen Dateien liefert der Webserver weiter direkt aus. Die Liste wird bei Änderungen an Matrix und Medien neu geschrieben. Für nginx siehe README.');
+
 $field = $form->addCheckboxField('allow_guest_access_requests');
 $field->setLabel('Zugriffsanfragen von Gästen');
 $field->addOption('Nicht eingeloggte Besucher dürfen Zugriffsanfragen stellen', '1');
@@ -124,3 +129,10 @@ $fragment->setVar('title', 'Einstellungen', false);
 $fragment->setVar('body', $form->get(), false);
 
 echo $fragment->parse('core/page/section.php');
+
+// Nach dem Speichern: media/.htaccess an die Einstellung anpassen
+Media\DirectAccessGuard::sync();
+if (Media\DirectAccessGuard::isEnabled()) {
+    $protectedCount = count(Media\DirectAccessGuard::protectedFilenames());
+    echo \rex_view::info('Direktzugriff geschützt: ' . $protectedCount . ' Datei(en) aus geschützten Medienkategorien laufen über die Zugriffsprüfung.');
+}
