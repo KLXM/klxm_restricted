@@ -113,7 +113,7 @@ if (rex::isBackend() && rex::getUser()) {
     Integration\Mediaplace::register();
     // Datenschutz: Anonymisierung auch ohne Cronjob, höchstens einmal am Tag
     Media\RequestPrivacy::runDaily();
-    if (in_array(\rex_be_controller::getCurrentPage(), ['mediapool/klxm_restricted_file_share', 'mediapool/klxm_restricted_quick_share', 'klxm_restricted/share_requests'], true)) {
+    if (in_array(\rex_be_controller::getCurrentPage(), ['mediapool/klxm_restricted_file_share', 'mediapool/klxm_restricted_quick_share', 'mediapool/klxm_restricted_protect', 'klxm_restricted/share_requests'], true)) {
         $shareAddon = rex_addon::get('klxm_restricted');
         rex_view::addCssFile($shareAddon->getAssetsUrl('file-share.css') . '?v=' . $shareAddon->getVersion());
     }

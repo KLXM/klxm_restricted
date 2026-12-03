@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace KLXM\Restricted\Integration;
 
 use KLXM\Restricted\Media\BoardShareService;
+use KLXM\Restricted\Media\CategoryProtection;
+use KLXM\Restricted\Media\SharePermission;
 use KLXM\Restricted\PermissionManager;
 use rex;
 use rex_addon;
@@ -14,7 +16,8 @@ use rex_url;
 
 /**
  * Dateifreigaben direkt aus mediaplace (ab 3.7): „Freigabe erstellen“ für die Mehrfachauswahl und im Detailfenster
- * die Freigaben der Datei mit ihren Downloads. Ohne mediaplace oder ohne Recht passiert nichts.
+ * die Freigaben der Datei mit ihren Downloads. Ab mediaplace 3.8 zusätzlich „Ordner schützen“ und „Zugriff einstellen …“
+ * im Dreipunkt-Menü einer Kategorie (Recht klxm_restricted[protect]). Ohne mediaplace oder ohne Recht passiert nichts.
  */
 final class Mediaplace
 {
@@ -23,13 +26,26 @@ final class Mediaplace
         if (!rex_addon::get('mediaplace')->isAvailable()) {
             return;
         }
-        $user = rex::getUser();
-        if ($user === null || (!$user->isAdmin() && !$user->hasPerm('klxm_restricted[share]'))) {
+        $canShare = SharePermission::canShare();
+        $canProtect = CategoryProtection::canProtect();
+        if (!$canShare && !$canProtect) {
             return;
         }
 
         $addon = rex_addon::get('klxm_restricted');
         \rex_view::addCssFile($addon->getAssetsUrl('mediaplace.css') . '?v=' . $addon->getVersion());
+
+        if ($canProtect) {
+            rex_extension::register('MEDIAPLACE_CATEGORY_ACTIONS', static function (rex_extension_point $ep): array {
+                return array_merge((array) $ep->getSubject(), self::categoryActions((int) $ep->getParam('category_id')));
+            });
+        }
+
+        if (!$canShare) {
+            self::registerBadges();
+
+            return;
+        }
 
         rex_extension::register('MEDIAPLACE_BATCH_ACTIONS', static function (rex_extension_point $ep): array {
             $actions = (array) $ep->getSubject();
@@ -51,6 +67,66 @@ final class Mediaplace
             return $actions;
         });
 
+        self::registerBadges();
+
+        rex_extension::register('MEDIAPLACE_DETAIL_TOOLS', static function (rex_extension_point $ep): string {
+            return (string) $ep->getSubject() . self::detailTools((string) $ep->getParam('filename'));
+        });
+    }
+
+    /**
+     * Einträge im Dreipunkt-Menü eines Ordners
+     *
+     * @return list<array<string, string>>
+     */
+    private static function categoryActions(int $categoryId): array
+    {
+        if (!CategoryProtection::canManage($categoryId)) {
+            return [];
+        }
+        $apiUrl = static fn (string $action): string => rex_url::backendController(array_merge(
+            \rex_api_klxm_restricted_media_protect::getUrlParams(),
+            ['action' => $action, 'category_id' => $categoryId],
+        ), false);
+        $settings = [
+            'label' => 'Zugriff einstellen …',
+            'icon' => 'fa-solid fa-user-lock',
+            'type' => 'link',
+            'url' => rex_url::backendController(['page' => 'mediapool/klxm_restricted_protect', 'category_id' => $categoryId], false),
+        ];
+
+        if (CategoryProtection::ownRoles($categoryId) !== [] && CategoryProtection::isProtected($categoryId)) {
+            $shares = CategoryProtection::activeSharesInTree($categoryId);
+            $confirm = 'Schutz aufheben? Die Dateien in diesem Ordner und seinen Unterordnern sind danach für alle über ihre Adresse erreichbar, und aus dem Ordner kann nicht mehr geteilt werden.';
+            if ($shares > 0) {
+                $confirm .= "\n\nAchtung: " . $shares . ' aktive Freigabe' . ($shares === 1 ? ' enthält' : 'n enthalten') . ' Dateien aus diesem Ordner.';
+            }
+
+            return [
+                ['label' => 'Schutz aufheben', 'icon' => 'fa-solid fa-lock-open', 'type' => 'post', 'url' => $apiUrl('unprotect'), 'confirm' => $confirm, 'tone' => 'danger'],
+                $settings,
+            ];
+        }
+        if (CategoryProtection::isProtected($categoryId)) {
+            // geerbter Schutz: nur Einstellungen (z. B. Ausnahme)
+            return [$settings];
+        }
+
+        return [
+            [
+                'label' => 'Ordner schützen',
+                'icon' => 'fa-solid fa-lock',
+                'type' => 'post',
+                'url' => $apiUrl('protect'),
+                'confirm' => 'Ordner schützen? Die Dateien in diesem Ordner und seinen Unterordnern sind dann auf der Website nicht mehr frei erreichbar – nur noch über Freigabe-Links. Bereits verwendete Bilder auf der Website werden dann nicht mehr angezeigt.',
+                'tone' => 'warning',
+            ],
+            $settings,
+        ];
+    }
+
+    private static function registerBadges(): void
+    {
         // Schilder: Schloss an geschützten Kategorien und Dateien, Teilen-Symbol an Dateien in aktiven Freigaben
         rex_extension::register('MEDIAPLACE_CATEGORY_BADGES', static function (rex_extension_point $ep): array {
             $badges = (array) $ep->getSubject();
@@ -82,10 +158,6 @@ final class Mediaplace
             }
 
             return $badges;
-        });
-
-        rex_extension::register('MEDIAPLACE_DETAIL_TOOLS', static function (rex_extension_point $ep): string {
-            return (string) $ep->getSubject() . self::detailTools((string) $ep->getParam('filename'));
         });
     }
 
@@ -154,7 +226,15 @@ final class Mediaplace
             $html .= '</ul>';
         }
         $quickUrl = rex_url::backendController(['page' => 'mediapool/klxm_restricted_quick_share', 'files' => $filename], false);
-        if (!\KLXM\Restricted\Media\SharePermission::canShareFile($filename)) {
+        $reason = SharePermission::reason($filename);
+        if ($reason === 'unprotected') {
+            $hint = CategoryProtection::canProtect()
+                ? 'Erst den Ordner schützen: im Ordnerbaum über ⋮ → <strong>Ordner schützen</strong>.'
+                : 'Bitte jemanden mit dem Recht „Ordner schützen“, den Ordner zu schützen.';
+
+            return $html . '<p class="klxm-restricted-mp-hint"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> Teilen nur aus geschützten Ordnern. ' . $hint . '</p></div>';
+        }
+        if ($reason !== null) {
             return $html . '<p class="klxm-restricted-mp-empty">Teilen nicht möglich – kein Zugriff auf diese Medienkategorie.</p></div>';
         }
         $html .= '<div class="mp-video-tools">'

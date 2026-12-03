@@ -44,12 +44,18 @@ Dabei gilt in der Regel: Nutzer-/Rollenverwaltung und Auth-Primärlogik liegen b
 **Teilen dürfen nur Personen mit dem Recht „klxm_restricted[share]“.** Ohne dieses Recht gibt es keine Knöpfe zum
 Teilen in mediaplace, und die Seiten *Dateiablage teilen*, *Schnell teilen* und *Medienstatistik* sind gesperrt.
 
+**Geteilt wird nur aus geschützten Ordnern.** Dateien in ungeschützten Ordnern sind für alle über ihre Adresse
+erreichbar – ein Link würde dort nichts schützen. Diese Regel gilt immer.
+
 Außerdem kann jede Person nur teilen, was sie im Medienpool selbst sehen darf. Hat eine Rolle nur Zugriff auf
 bestimmte Medienkategorien, lassen sich auch nur Dateien aus diesen Kategorien teilen.
+
+**Ordner schützen dürfen Personen mit dem Recht „klxm_restricted[protect]“** – nur Ordner, die sie im Medienpool sehen.
 
 | Recht | wofür |
 |---|---|
 | `klxm_restricted[share]` | Dateien teilen (Freigaben, Schnell-Links), Statistik und Anfragen sehen |
+| `klxm_restricted[protect]` | Medienordner in mediaplace schützen, Schutz aufheben, Zugriff einstellen |
 | `klxm_restricted[pastebin]` | Einmal-Notizen (Pastebin) |
 | YForm-Tabelle „Freigabe-Anfragen“ | Anfragen als Tabelle mit Filter und Export |
 | Admin | Rechte-Matrix, Benutzer, Rollen, Einstellungen, Setup |
@@ -113,6 +119,19 @@ ein – eine je Zeile, Antwortmöglichkeiten mit `|` getrennt, z. B. `Organisati
 sehen die Fragen einmal vor den Dateien und können sie überspringen. Die Auswertung steht unter **Medienstatistik**,
 als CSV auch zum Weiterverarbeiten.
 
+### Ordner schützen
+
+In mediaplace im Kategoriebaum auf **⋮** neben dem Ordner klicken:
+
+- **Ordner schützen** – der Ordner und seine Unterordner sind auf der Website für niemanden mehr direkt erreichbar,
+  nur noch über Freigabe-Links. Danach kann daraus geteilt werden.
+- **Schutz aufheben** – die Dateien sind wieder für alle erreichbar; aus dem Ordner kann nicht mehr geteilt werden.
+  Ist ein übergeordneter Ordner geschützt, bleibt der Schutz bestehen (die Meldung nennt den Ordner).
+- **Zugriff einstellen …** – besondere Fälle: nur für alle Angemeldeten oder bestimmte Rollen, oder eine öffentliche
+  Ausnahme unter einem geschützten Ordner.
+
+Achtung: Bilder aus einem geschützten Ordner erscheinen auf der Website nicht mehr. Für Freigaben eigene Ordner anlegen.
+
 ### Geschützt oder frei? In mediaplace sichtbar
 
 - Ein **Schloss** am Kategorienamen und an Dateien heißt: nur für bestimmte Rollen (Tooltip zeigt welche).
@@ -142,7 +161,9 @@ Im YCom-Modus ist die Struktur-Matrix reduziert, die **Medienpool-Kategorien** b
 - `Alle Angemeldeten`
    - Zugriff nur für eingeloggte Nutzer
 - `Nur Gäste`
-   - Zugriff nur ohne Login
+   - Zugriff nur ohne Login (gilt nicht als Schutz – daraus kann nicht geteilt werden)
+- `Nur per Freigabe` (nur Medienkategorien)
+   - auf der Website für niemanden direkt erreichbar, nur über Freigabe-Links; das setzt „Ordner schützen“
 - konkrete Rollen (z. B. Team-Rollen)
    - Zugriff nur für diese Rolle
 

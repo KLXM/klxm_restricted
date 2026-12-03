@@ -17,6 +17,8 @@ class PermissionManager
     public const ROLE_PUBLIC = 1000000;
     public const ROLE_LOGGED_IN = 1000001;
     public const ROLE_GUEST = 1000002;
+    /** Medienordner: auf der Website für niemanden direkt erreichbar, nur über Freigabe-Links */
+    public const ROLE_SHARE_ONLY = 1000003;
     public const REQUEST_ENABLED = 1;
 
     private static bool $isLoaded = false;
@@ -277,7 +279,7 @@ class PermissionManager
     {
         static $names = null;
         if ($names === null) {
-            $names = [self::ROLE_LOGGED_IN => 'Alle Angemeldeten', self::ROLE_GUEST => 'Nur nicht Angemeldete', self::ROLE_PUBLIC => 'Öffentlich'];
+            $names = [self::ROLE_LOGGED_IN => 'Alle Angemeldeten', self::ROLE_GUEST => 'Nur nicht Angemeldete', self::ROLE_PUBLIC => 'Öffentlich', self::ROLE_SHARE_ONLY => 'Nur per Freigabe'];
             foreach (\rex_sql::factory()->getArray('SELECT id, name FROM ' . \rex::getTable('klxm_restricted_role')) as $row) {
                 $names[(int) $row['id']] = (string) $row['name'];
             }

@@ -46,8 +46,7 @@ if ($defaultRequestValidDays <= 0) {
 
 $permissionManager = new PermissionManager();
 $getMediaCategoryProtectionInfo = static function (rex_media_category $category) use ($permissionManager): array {
-    $effectiveRoles = $permissionManager->getInheritedRolesForMediaCategory($category->getId());
-    $isProtected = $effectiveRoles !== [] && !in_array(PermissionManager::ROLE_PUBLIC, $effectiveRoles, true);
+    $isProtected = Media\CategoryProtection::isProtected($category->getId());
 
     return [
         'icon_class' => $isProtected ? 'fa-lock' : 'fa-circle-o',
@@ -498,7 +497,10 @@ if (rex_request('create_file_share', 'int', 0) === 1) {
 
             // Teilen nur, was der Benutzer im Medienpool selbst sehen darf (Kategorien und Dateien)
             $deniedShare = [];
-            if (in_array($sourceMode, ['category', 'manual'], true) && !Media\SharePermission::canAccessCategory($mediaCategoryId)) {
+            if ($sourceMode === 'category' && !Media\SharePermission::canShareCategory($mediaCategoryId)) {
+                $deniedShare[] = 'Medienkategorie #' . $mediaCategoryId;
+            }
+            if ($sourceMode === 'manual' && !Media\SharePermission::canAccessCategory($mediaCategoryId)) {
                 $deniedShare[] = 'Medienkategorie #' . $mediaCategoryId;
             }
             foreach ($sourceMode === 'manual' ? $validManualFiles : [] as $deniedCheckFile) {
@@ -507,7 +509,7 @@ if (rex_request('create_file_share', 'int', 0) === 1) {
                 }
             }
             foreach ($sourceMode === 'categorized' ? $categorizedGroups : [] as $deniedCheckGroup) {
-                if (($deniedCheckGroup['source'] ?? '') === 'media_category' && !Media\SharePermission::canAccessCategory((int) $deniedCheckGroup['media_category_id'])) {
+                if (($deniedCheckGroup['source'] ?? '') === 'media_category' && !Media\SharePermission::canShareCategory((int) $deniedCheckGroup['media_category_id'])) {
                     $deniedShare[] = 'Medienkategorie #' . (int) $deniedCheckGroup['media_category_id'];
                 }
                 foreach ((array) ($deniedCheckGroup['files'] ?? []) as $deniedCheckFile) {
@@ -518,7 +520,7 @@ if (rex_request('create_file_share', 'int', 0) === 1) {
             }
 
             if ($deniedShare !== []) {
-                echo rex_view::error('Nicht gespeichert – kein Zugriff im Medienpool auf: ' . htmlspecialchars(implode(', ', array_unique($deniedShare))) . '. Bitte diese Dateien entfernen oder eine berechtigte Person bitten.');
+                echo rex_view::error('Nicht gespeichert – nicht teilbar: ' . htmlspecialchars(implode(', ', array_unique($deniedShare))) . '. Geteilt werden kann nur aus <strong>geschützten Ordnern</strong>, auf die ihr im Medienpool Zugriff habt. Ungeschützte Ordner in MediaPlace über ⋮ → Ordner schützen schützen.');
             } elseif ($sourceMode === 'manual' && $validManualFiles === []) {
                 echo rex_view::error('Bitte mindestens eine Datei ankreuzen.');
             } elseif ($sourceMode === 'categorized' && $categorizedGroups === []) {
@@ -728,7 +730,14 @@ if ($sourceMode !== 'categorized') {
     echo '<div class="form-group klxm-share-category">';
     echo '<label for="media_category_id">Medienkategorie</label>';
     echo $categorySelectHtml;
+    echo '<p class="help-block"><i class="rex-icon fa-lock" aria-hidden="true"></i> = geschützt. Geteilt werden kann nur aus geschützten Ordnern.</p>';
     echo '</div>';
+    if ($selectedCategoryId > 0 && !Media\CategoryProtection::isProtected($selectedCategoryId)) {
+        echo rex_view::warning('Dieser Ordner ist <strong>nicht geschützt</strong> – seine Dateien sind ohnehin für alle erreichbar, deshalb kann daraus nicht geteilt werden. '
+            . (Media\CategoryProtection::canManage($selectedCategoryId)
+                ? '<a href="' . rex_url::backendPage('mediapool/klxm_restricted_protect', ['category_id' => $selectedCategoryId]) . '">Ordner schützen</a>'
+                : 'Bitte jemanden mit dem Recht „Ordner schützen“, ihn zu schützen.'));
+    }
 }
 echo '</form>';
 $closeSection();

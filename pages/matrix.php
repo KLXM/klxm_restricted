@@ -39,6 +39,7 @@ $roleTooltips = [
     PermissionManager::ROLE_PUBLIC => 'Alle dürfen zugreifen (eingeloggt und nicht eingeloggt).',
     PermissionManager::ROLE_LOGGED_IN => 'Nur eingeloggte Benutzer dürfen zugreifen.',
     PermissionManager::ROLE_GUEST => 'Nur nicht eingeloggte Besucher dürfen zugreifen. Eingeloggte sind ausgeschlossen.',
+    PermissionManager::ROLE_SHARE_ONLY => 'Auf der Website für niemanden direkt erreichbar – nur über Freigabe-Links.',
 ];
 
 // Helper to fetch directly assigned roles for fast rendering
@@ -184,11 +185,14 @@ $renderCategory = static function (rex_category $category, int $depth = 0) use (
 }
 
 // --- MEDIA CATEGORIES MATRIX ---
+// Medienordner zusätzlich: „Nur per Freigabe“ (geschützt, aber für keine Gruppe direkt erreichbar)
+$mediaRoles = $roles;
+array_splice($mediaRoles, 1, 0, [['id' => PermissionManager::ROLE_SHARE_ONLY, 'name' => '🔗 Nur per Freigabe']]);
 
 $mediaContent = '<table class="table table-striped table-hover">';
 $mediaContent .= '<thead><tr>';
 $mediaContent .= '<th>Medienpool-Kategorien</th>';
-foreach ($roles as $role) {
+foreach ($mediaRoles as $role) {
     $roleId = (int) ($role['id'] ?? 0);
     $roleName = (string) ($role['name'] ?? '');
     $tooltip = $roleTooltips[$roleId] ?? '';
@@ -202,7 +206,8 @@ $mediaContent .= '</tr></thead>';
 $mediaContent .= '<tbody>';
 
 // Recursive function to render the media category tree
-$renderMediaCategory = static function (rex_media_category $category, int $depth = 0) use (&$renderMediaCategory, $roles, $pm) {
+$renderMediaCategory = static function (rex_media_category $category, int $depth = 0) use (&$renderMediaCategory, $mediaRoles, $pm) {
+    $roles = $mediaRoles;
     $indent = $depth * 20;
 
     // Explicit roles

@@ -4,6 +4,21 @@ Alle nennenswerten Änderungen an diesem Addon werden in dieser Datei dokumentie
 
 ## [Unreleased]
 
+## [2.5.0] - 2026-12-03
+
+### Neu
+- **Ordner schützen aus mediaplace (ab 3.8):** im Dreipunkt-Menü eines Ordners „Ordner schützen“ (ein Klick, mit Rückfrage), „Schutz aufheben“ (nennt betroffene Freigaben und geerbten Schutz) und „Zugriff einstellen …“ (Gruppen, öffentliche Ausnahme unter geschütztem Ordner).
+- Neues Recht **`klxm_restricted[protect]`**: Redakteure schützen Ordner, auf die sie im Medienpool Zugriff haben – unabhängig vom Recht zum Teilen.
+- Neue Gruppe **„Nur per Freigabe“** für Medienkategorien: auf der Website für niemanden direkt erreichbar, nur über Freigabe-Links (auch in der Rechte-Matrix).
+- `CategoryProtection` (isProtected, setRoles, …) und `SharePermission::reason()`.
+
+### Geändert
+- **Teilen nur aus geschützten Ordnern** – immer, ohne Ausnahme. Dateien aus ungeschützten Ordnern werden beim Schnell-Teilen nicht übernommen, Freigaben mit ihnen lassen sich nicht speichern, im Detailfenster von mediaplace steht ein Hinweis statt der Knöpfe. Die Ordnerauswahl der Freigabe warnt bei ungeschützten Ordnern.
+- „Nur nicht Angemeldete“ gilt nicht mehr als Schutz (Besucher ohne Anmeldung kommen an die Dateien).
+
+### Sicherheit
+- Die Rechte-Matrix-API prüft jetzt CSRF-Token und Admin-Recht. Bisher konnte jeder angemeldete Backend-Benutzer Regeln ändern.
+
 ## [2.4.0] - 2026-12-03
 
 ### Neu

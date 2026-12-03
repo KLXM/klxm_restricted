@@ -14,6 +14,7 @@ KLXM Restricted ist eine leichte Alternative zu YCom für typische Freigabe- und
 
 ## Inhalt
 
+- [Grundregel: Teilen nur aus geschützten Ordnern](#grundregel-teilen-nur-aus-geschützten-ordnern)
 - [Schnell teilen – nur Link](#schnell-teilen--nur-link)
 - [Dateien teilen in drei Schritten](#dateien-teilen-in-drei-schritten)
 - [Aus mediaplace teilen](#aus-mediaplace-teilen)
@@ -21,12 +22,29 @@ KLXM Restricted ist eine leichte Alternative zu YCom für typische Freigabe- und
 - [Impressum, Datenschutz und AGB](#impressum-datenschutz-und-agb)
 - [Freigabe anfordern (Formular)](#freigabe-anfordern-formular)
 - [Statistik](#statistik)
+- [Ordner schützen (aus mediaplace)](#ordner-schützen-aus-mediaplace)
 - [Geschützte Dateien und Kategorien](#geschützte-dateien-und-kategorien)
 - [Wer darf teilen?](#wer-darf-teilen)
 - [Datenschutz: Anfragen speichern und anonymisieren](#datenschutz-anfragen-speichern-und-anonymisieren)
 - [Weitere Funktionen](#weitere-funktionen)
 - [Installation und Voraussetzungen](#installation-und-voraussetzungen)
 - [Für Entwickler](#für-entwickler)
+
+## Grundregel: Teilen nur aus geschützten Ordnern
+
+**Geteilt werden kann nur aus geschützten Medienordnern.** Dateien in einem ungeschützten Ordner liefert der Webserver
+an jeden aus, der die Adresse kennt (`/media/datei.pdf`) – ein Freigabe-Link mit Passwort und Ablaufdatum würde dort
+nichts schützen und eine Sicherheit vortäuschen, die es nicht gibt. Deshalb:
+
+1. Ordner schützen – in mediaplace über ⋮ → **Ordner schützen** ([siehe unten](#ordner-schützen-aus-mediaplace)).
+2. Dateien hineinlegen. Sie sind ab jetzt auf der Website nicht mehr frei erreichbar.
+3. Teilen – per Schnell-Link oder Freigabe. Nur wer den Link hat, kommt an die Dateien.
+
+Die Regel gilt immer und lässt sich nicht abschalten. Dateien aus ungeschützten Ordnern werden beim Schnell-Teilen mit
+Hinweis nicht übernommen, eine Freigabe mit solchen Dateien oder Ordnern lässt sich nicht speichern, und im
+Detailfenster von mediaplace erscheint statt der Knöpfe zum Teilen ein Hinweis. Geschützt heißt: Der Ordner (oder ein
+übergeordneter) hat Regeln, die Besucher ohne Anmeldung ausschließen – „Öffentlich“ und „Nur nicht Angemeldete“ zählen
+nicht.
 
 ## Schnell teilen – nur Link
 
@@ -189,10 +207,34 @@ In der Liste der Freigaben zeigt **Stats** die Kurzfassung, in mediaplace das De
 
 ![Auswertung einer Freigabe](https://raw.githubusercontent.com/KLXM/klxm_restricted/assets/backend-auswertung.png)
 
+## Ordner schützen (aus mediaplace)
+
+Ab mediaplace 3.8 steht im **Dreipunkt-Menü (⋮)** jedes Ordners im Kategoriebaum:
+
+| Eintrag | was passiert |
+|---|---|
+| **Ordner schützen** | Ein Klick (mit Rückfrage): Der Ordner und seine Unterordner sind auf der Website für niemanden mehr direkt erreichbar – nur noch über Freigabe-Links („Nur per Freigabe“). Das Schloss erscheint sofort. |
+| **Schutz aufheben** | Entfernt die eigene Regel des Ordners (mit Rückfrage; nennt aktive Freigaben, die betroffen sind). Ist ein übergeordneter Ordner geschützt, bleibt der Schutz – die Meldung sagt, woher er kommt. |
+| **Zugriff einstellen …** | Besondere Einstellungen in einem neuen Tab: wie der übergeordnete Ordner, geschützt für bestimmte Gruppen (Nur per Freigabe, Alle Angemeldeten, eigene Rollen) oder – unter einem geschützten Ordner – eine öffentliche Ausnahme. |
+
+Schützen dürfen Admins und Benutzer mit dem Recht **`klxm_restricted[protect]`** – und zwar nur Ordner, auf die sie im
+Medienpool Zugriff haben. Das Recht ist unabhängig vom Recht zum Teilen: Eine Person kann Ordner für das Team schützen,
+ohne selbst zu teilen, und umgekehrt.
+
+Freigabe-Links liefern Dateien aus geschützten Ordnern immer aus, egal welche Gruppen eingestellt sind. Angemeldete
+Backend-Benutzer sehen ebenfalls alles.
+
+> **Achtung:** Bilder aus einem Ordner, der geschützt wird, erscheinen auf der Website nicht mehr für Besucher. Ordner
+> für Freigaben deshalb getrennt von Ordnern für Website-Bilder anlegen (z. B. „Presse intern“, „Partner“).
+
+| Dreipunkt-Menü | Zugriff einstellen |
+|---|---|
+| ![mediaplace: Menü eines Ordners mit „Ordner schützen“](https://raw.githubusercontent.com/KLXM/klxm_restricted/assets/mediaplace-ordner-schuetzen.png) | ![Zugriff einstellen: Gruppen und Ausnahme](https://raw.githubusercontent.com/KLXM/klxm_restricted/assets/ordner-zugriff.png) |
+
 ## Geschützte Dateien und Kategorien
 
-In der **Rechte-Matrix** schützt ihr Medienkategorien für Rollen (z. B. „Alle Angemeldeten“ oder eine eigene Rolle
-„Presse“). Der Schutz gilt für Unterkategorien mit, bis eine eigene Regel greift. Dateien darin liefert REDAXO nur
+Medienkategorien schützt ihr in mediaplace (siehe oben) oder als Admin in der **Rechte-Matrix** für Rollen (z. B.
+„Nur per Freigabe“, „Alle Angemeldeten“ oder eine eigene Rolle „Presse“). Der Schutz gilt für Unterkategorien mit, bis eine eigene Regel greift. Dateien darin liefert REDAXO nur
 noch an berechtigte Besucher aus – über den Media Manager und `rex_media::isPermitted()`.
 
 **Direktzugriff auf `/media/datei.pdf`:** Diese Adresse liefert der Webserver normalerweise selbst aus, ohne PHP –
@@ -214,9 +256,10 @@ location ~ ^/media/[^/]+$ {
 }
 ```
 
-Wichtig: Wer eine Datei in eine **ungeschützte** Kategorie verschiebt, gibt sie frei – das ist gewollt. In mediaplace
-zeigt das Schloss jederzeit, was geschützt ist. Freigaben liefern Dateien unabhängig vom Schutz aus (über den
-Freigabelink); eine abgelaufene oder gelöschte Freigabe macht nichts dauerhaft frei.
+Wichtig: Wer eine Datei in eine **ungeschützte** Kategorie verschiebt oder den Schutz eines Ordners aufhebt, gibt sie
+frei – das ist gewollt. In mediaplace zeigt das Schloss jederzeit, was geschützt ist. Neue Freigaben daraus sind dann
+nicht mehr möglich; bestehende Freigaben liefern weiter aus (die Dateien sind ohnehin frei). Eine abgelaufene oder
+gelöschte Freigabe macht nichts dauerhaft frei.
 
 ## Wer darf teilen?
 
@@ -224,12 +267,20 @@ Teilen dürfen nur Benutzer mit dem Recht **`klxm_restricted[share]`** (in der R
 Ohne das Recht gibt es in mediaplace keine Knöpfe zum Teilen, die Seiten *Dateiablage teilen* und *Schnell teilen* sind
 gesperrt, ebenso die Medienstatistik mit den Anfragen.
 
-Zusätzlich gilt: **Geteilt werden kann nur, was man im Medienpool selbst sehen darf.** Wer nur auf bestimmte
+Zusätzlich gilt: **Geteilt werden kann nur aus geschützten Ordnern** ([Grundregel](#grundregel-teilen-nur-aus-geschützten-ordnern))
+**und nur, was man im Medienpool selbst sehen darf.** Wer nur auf bestimmte
 Medienkategorien Zugriff hat (Rolle → *Medienpool*), kann nur Dateien aus diesen Kategorien (und ihren
 Unterkategorien) teilen. Andere Dateien werden beim Schnell-Teilen mit Hinweis nicht übernommen; eine Freigabe mit
 fremden Dateien oder Kategorien lässt sich nicht speichern.
 
-Empfehlung: das Recht nur Personen geben, die Material nach außen geben dürfen (z. B. Presse, Geschäftsstelle).
+| Recht | wofür |
+|---|---|
+| `klxm_restricted[share]` | teilen (Freigaben, Schnell-Links), Medienstatistik und Anfragen |
+| `klxm_restricted[protect]` | Medienordner schützen, Schutz aufheben, Zugriff einstellen (in mediaplace) |
+| Admin | alles, dazu Rechte-Matrix, Benutzer, Rollen, Einstellungen |
+
+Empfehlung: beide Rechte nur Personen geben, die Material nach außen geben dürfen (z. B. Presse, Geschäftsstelle).
+Wer Ordner schützt, entscheidet mit, welche Bilder auf der Website erscheinen.
 
 ## Datenschutz: Anfragen speichern und anonymisieren
 
@@ -323,11 +374,18 @@ Neue Freigaben mit vorausgewählten Dateien öffnet
 
 Über die Extension Points von mediaplace (`lib/Restricted/Integration/Mediaplace.php`):
 `MEDIAPLACE_BATCH_ACTIONS` (Knopf bei Mehrfachauswahl), `MEDIAPLACE_DETAIL_TOOLS` (Zugriff und Freigaben im
-Detailfenster), `MEDIAPLACE_FILE_BADGES` und `MEDIAPLACE_CATEGORY_BADGES` (Schloss und Teilen-Symbol).
+Detailfenster), `MEDIAPLACE_FILE_BADGES` und `MEDIAPLACE_CATEGORY_BADGES` (Schloss und Teilen-Symbol),
+`MEDIAPLACE_CATEGORY_ACTIONS` (ab 3.8: Ordner schützen im Dreipunkt-Menü).
 
 ```php
 // Schutz einer Medienkategorie: null = frei, sonst Rollen und Herkunft der Regel
 (new KLXM\Restricted\PermissionManager())->describeMediaCategoryProtection($categoryId);
+// Geschützt? (wirksame Regel, Besucher ohne Anmeldung ausgeschlossen)
+KLXM\Restricted\Media\CategoryProtection::isProtected($categoryId);
+// Ordner schützen bzw. Regeln setzen ([] = eigene Regel entfernen); schreibt auch media/.htaccess neu
+KLXM\Restricted\Media\CategoryProtection::setRoles($categoryId, [KLXM\Restricted\PermissionManager::ROLE_SHARE_ONLY]);
+// Darf der aktuelle Benutzer diese Datei teilen? null = ja, 'access' oder 'unprotected'
+KLXM\Restricted\Media\SharePermission::reason($filename);
 // Aktive Freigaben je Datei
 KLXM\Restricted\Media\BoardShareService::activeSharesByFile();
 // media/.htaccess an den Stand anpassen (Einstellung „Direktzugriff schützen“)
@@ -347,7 +405,9 @@ Die Freigabe arbeitet über URL-Parameter und Formular-POSTs auf der Ausgabeseit
 Downloads nur per POST mit CSRF-Schutz – Link-Prüfer lösen so keine Downloads aus. ZIPs entstehen asynchron; abgelaufene
 ZIP-Aufträge räumt ein Cronjob auf.
 
-rex-api: `klxm_restricted_matrix_update` (Backend, POST `item_type`, `item_id`, `role_id`, `state`) sowie
+rex-api: `klxm_restricted_matrix_update` (Backend, nur Admins, CSRF; POST `item_type`, `item_id`, `role_id`, `state`),
+`klxm_restricted_media_protect` (Backend, Recht `klxm_restricted[protect]`, CSRF; POST `action=protect|unprotect`,
+`category_id`, Antwort `{ok, message}`) sowie
 `klxm_restricted_passkey_login_options`, `…_login_verify`, `…_register_options`, `…_register_verify` (WebAuthn).
 
 ## Lizenz und Changelog

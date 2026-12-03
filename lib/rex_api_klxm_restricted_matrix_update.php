@@ -11,9 +11,22 @@ class rex_api_klxm_restricted_matrix_update extends rex_api_function
 {
     protected $published = false; // Backend only
 
+    public function requiresCsrfProtection(): bool
+    {
+        return true;
+    }
+
     public function execute(): rex_api_result
     {
         rex_response::cleanOutputBuffers();
+
+        // Die Rechte-Matrix ist nur für Admins (Redakteure schützen Medienordner über mediaplace)
+        $user = rex::getUser();
+        if (null === $user || !$user->isAdmin()) {
+            rex_response::setStatus(rex_response::HTTP_FORBIDDEN);
+            rex_response::sendJson(['status' => false, 'error' => 'Keine Berechtigung']);
+            exit;
+        }
 
         $itemType = rex_post('item_type', 'string', '');
         $itemId = rex_post('item_id', 'int', 0);
@@ -48,9 +61,8 @@ class rex_api_klxm_restricted_matrix_update extends rex_api_function
         }
 
         // Geschützte Medienkategorie geändert: Liste für den Direktzugriff auf /media/ neu schreiben
-        if ($itemType === 'media_category' && \KLXM\Restricted\Media\DirectAccessGuard::isEnabled()) {
-            \KLXM\Restricted\PermissionManager::resetCache();
-            \KLXM\Restricted\Media\DirectAccessGuard::sync();
+        if ($itemType === 'media_category') {
+            \KLXM\Restricted\Media\CategoryProtection::changed();
         }
 
         rex_response::sendJson(['status' => true]);
