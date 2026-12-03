@@ -68,6 +68,13 @@ $field = $form->addInputField('text', 'share_request_notify_email', null, ['clas
 $field->setLabel('Benachrichtigung bei neuer Anfrage an');
 $field->setNotice('Eine oder mehrere Adressen (mit Komma getrennt). Bei jeder Anfrage über das Formular einer Freigabe kommt eine kurze Mail mit Freigabe, E-Mail und Angaben. Leer = keine Benachrichtigung; die Anfragen stehen immer unter Medienstatistik.');
 
+$field = $form->addInputField('number', 'request_retention_days', null, ['class' => 'form-control', 'min' => '0', 'max' => '3650']);
+$field->setLabel('Anfragen anonymisieren nach (Tagen)');
+$field->setNotice('Tage nach Ablauf des persönlichen Links. Danach werden E-Mail, Formularangaben, Browserkennung und Zugangsschlüssel entfernt (auch in der Tabelle „Freigabe-Anfragen“) und Freitexte der Statistik-Angaben geleert; Datum, Freigabe und Zahlen bleiben für die Statistik. 0 = nie (nicht empfohlen). Läuft täglich per Cronjob, ohne Cronjob einmal am Tag beim Aufruf des Backends.');
+if ((string) $field->getValue() === '') {
+    $field->setValue((string) Media\RequestPrivacy::DEFAULT_DAYS);
+}
+
 $form->addFieldset('Rechtliches für Freigaben');
 foreach (['imprint' => 'Impressum', 'privacy' => 'Datenschutzerklärung', 'terms' => 'AGB / Nutzungsbedingungen'] as $legalKey => $legalLabel) {
     $field = $form->addLinkmapField('legal_' . $legalKey . '_article');
@@ -144,6 +151,13 @@ $fragment->setVar('title', 'Einstellungen', false);
 $fragment->setVar('body', $form->get(), false);
 
 echo $fragment->parse('core/page/section.php');
+
+// Datenschutz: letzter Lauf der Anonymisierung
+$lastRun = (int) rex_addon::get('klxm_restricted')->getConfig('privacy_last_run', 0);
+$lastResult = (array) rex_addon::get('klxm_restricted')->getConfig('privacy_last_result', []);
+echo \rex_view::info($lastRun > 0
+    ? 'Anonymisierung zuletzt am ' . date('d.m.Y, H:i', $lastRun) . ' Uhr: ' . (int) ($lastResult['requests'] ?? 0) . ' Anfrage(n), ' . (int) ($lastResult['survey'] ?? 0) . ' Statistik-Angabe(n) anonymisiert.'
+    : 'Die Anonymisierung ist noch nicht gelaufen (täglich per Cronjob bzw. beim nächsten Aufruf des Backends).');
 
 // Nach dem Speichern: media/.htaccess an die Einstellung anpassen
 Media\DirectAccessGuard::sync();

@@ -41,16 +41,24 @@ Dabei gilt in der Regel: Nutzer-/Rollenverwaltung und Auth-Primärlogik liegen b
 
 ## Erforderliche Rechte
 
-Für den Redaktionsalltag sind in der Regel diese Rechte relevant:
+**Teilen dürfen nur Personen mit dem Recht „klxm_restricted[share]“.** Ohne dieses Recht gibt es keine Knöpfe zum
+Teilen in mediaplace, und die Seiten *Dateiablage teilen*, *Schnell teilen* und *Medienstatistik* sind gesperrt.
 
-- `klxm_restricted[share]`
-   - Zugriff auf `Mediapool > Dateiablage teilen`
-   - Zugriff auf `KLXM Restricted > Freigabe-Anfragen`
-   - Zugriff auf dieses Handbuch
-- `klxm_restricted[pastebin]` (optional)
-   - Zugriff auf `KLXM Restricted > Pastebin`
+Außerdem kann jede Person nur teilen, was sie im Medienpool selbst sehen darf. Hat eine Rolle nur Zugriff auf
+bestimmte Medienkategorien, lassen sich auch nur Dateien aus diesen Kategorien teilen.
 
-Hinweis: Seiten wie Setup, Rollen, Benutzer oder globale Einstellungen können weiterhin auf Admin beschränkt sein.
+| Recht | wofür |
+|---|---|
+| `klxm_restricted[share]` | Dateien teilen (Freigaben, Schnell-Links), Statistik und Anfragen sehen |
+| `klxm_restricted[pastebin]` | Einmal-Notizen (Pastebin) |
+| YForm-Tabelle „Freigabe-Anfragen“ | Anfragen als Tabelle mit Filter und Export |
+| Admin | Rechte-Matrix, Benutzer, Rollen, Einstellungen, Setup |
+
+### Datenschutz bei Anfragen
+
+Anfragen enthalten personenbezogene Daten (E-Mail, Angaben). Sie werden nach der Frist in den Einstellungen
+(Standard 90 Tage nach Ablauf des Links) automatisch anonymisiert. Exportiert ihr Anfragen als CSV, löscht die Datei,
+sobald ihr sie nicht mehr braucht.
 
 ## 1. Dateiablage teilen
 

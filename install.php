@@ -137,6 +137,7 @@ rex_sql_table::get(rex::getTable('klxm_restricted_file_share_request'))
     ->ensureColumn(new rex_sql_column('access_token_plain', 'varchar(64)', true))
     ->ensureColumn(new rex_sql_column('valid_until', 'datetime'))
     ->ensureColumn(new rex_sql_column('mail_sent', 'tinyint(1)', false, '0'))
+    ->ensureColumn(new rex_sql_column('anonymized_at', 'datetime', true))
     ->ensureColumn(new rex_sql_column('ip', 'varchar(45)', true))
     ->ensureColumn(new rex_sql_column('ip_hash', 'varchar(64)', true))
     ->ensureColumn(new rex_sql_column('useragent', 'varchar(255)', true))
@@ -245,3 +246,9 @@ rex_sql_table::get(rex::getTable('klxm_restricted_user'))
 
 // 12. Media-Manager-Typ für den geschützten Direktzugriff auf /media/ (siehe Einstellungen)
 \KLXM\Restricted\Media\DirectAccessGuard::ensureMediaType();
+
+// 13. Datenschutz: YForm-Tabelle „Freigabe-Anfragen“, Frist für die Anonymisierung
+\KLXM\Restricted\Media\RequestPrivacy::ensureYformTable();
+if ($addon->getConfig('request_retention_days') === null) {
+    $addon->setConfig('request_retention_days', \KLXM\Restricted\Media\RequestPrivacy::DEFAULT_DAYS);
+}

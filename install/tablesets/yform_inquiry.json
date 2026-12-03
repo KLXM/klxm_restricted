@@ -1,0 +1,106 @@
+{
+    "rex_klxm_restricted_inquiry": {
+        "table": {
+            "table_name": "rex_klxm_restricted_inquiry",
+            "name": "Freigabe-Anfragen",
+            "description": "Anfragen über das Formular der Dateifreigaben (KLXM Restricted). Werden nach der Frist aus den Einstellungen anonymisiert.",
+            "status": 1,
+            "list_amount": 50,
+            "list_sortfield": "createdate",
+            "list_sortorder": "DESC",
+            "prio": 90,
+            "search": 1,
+            "hidden": 0,
+            "export": 1,
+            "import": 0,
+            "mass_deletion": 0,
+            "mass_edit": 0,
+            "schema_overwrite": 1,
+            "history": 0
+        },
+        "fields": [
+            {
+                "type_id": "value",
+                "type_name": "datetime",
+                "name": "createdate",
+                "label": "Datum",
+                "search": 1,
+                "list_hidden": 0,
+                "format": "d.m.Y H:i",
+                "widget": "input:text",
+                "current_date": 0,
+                "no_db": 0
+            },
+            {
+                "type_id": "value",
+                "type_name": "text",
+                "name": "share_title",
+                "label": "Freigabe",
+                "search": 1,
+                "list_hidden": 0
+            },
+            {
+                "type_id": "value",
+                "type_name": "email",
+                "name": "email",
+                "label": "E-Mail",
+                "search": 1,
+                "list_hidden": 0
+            },
+            {
+                "type_id": "value",
+                "type_name": "textarea",
+                "name": "details",
+                "label": "Angaben",
+                "search": 1,
+                "list_hidden": 0
+            },
+            {
+                "type_id": "value",
+                "type_name": "datetime",
+                "name": "valid_until",
+                "label": "Link gültig bis",
+                "search": 0,
+                "list_hidden": 0,
+                "format": "d.m.Y H:i",
+                "widget": "input:text",
+                "current_date": 0,
+                "no_db": 0
+            },
+            {
+                "type_id": "value",
+                "type_name": "checkbox",
+                "name": "mail_sent",
+                "label": "Mail versendet",
+                "search": 1,
+                "list_hidden": 0,
+                "default": "0"
+            },
+            {
+                "type_id": "value",
+                "type_name": "checkbox",
+                "name": "anonymized",
+                "label": "Anonymisiert",
+                "search": 1,
+                "list_hidden": 0,
+                "default": "0"
+            },
+            {
+                "type_id": "value",
+                "type_name": "integer",
+                "name": "share_id",
+                "label": "Freigabe-ID",
+                "search": 1,
+                "list_hidden": 1
+            },
+            {
+                "type_id": "value",
+                "type_name": "integer",
+                "name": "request_id",
+                "label": "Anfrage-ID (intern)",
+                "search": 0,
+                "list_hidden": 1
+            }
+        ]
+    }
+}

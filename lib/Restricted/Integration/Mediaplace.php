@@ -154,6 +154,9 @@ final class Mediaplace
             $html .= '</ul>';
         }
         $quickUrl = rex_url::backendController(['page' => 'mediapool/klxm_restricted_quick_share', 'files' => $filename], false);
+        if (!\KLXM\Restricted\Media\SharePermission::canShareFile($filename)) {
+            return $html . '<p class="klxm-restricted-mp-empty">Teilen nicht möglich – kein Zugriff auf diese Medienkategorie.</p></div>';
+        }
         $html .= '<div class="mp-video-tools">'
             . '<a class="mp-video-tool" href="' . rex_escape($quickUrl) . '" target="_blank" rel="noopener" title="Link, optional mit Passwort – ohne Ausgabeseite"><i class="fa-solid fa-link" aria-hidden="true"></i> Schnell teilen</a>'
             . '<a class="mp-video-tool" href="' . rex_escape(self::newShareUrl(['files' => $filename])) . '" target="_blank" rel="noopener" title="Freigabe mit Ausgabeseite, Anfrageformular und allen Optionen"><i class="fa-solid fa-share-nodes" aria-hidden="true"></i> Freigabe</a>'

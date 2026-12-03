@@ -34,6 +34,31 @@ use rex_be_page;
 
 if (rex_addon::get('cronjob')->isAvailable() && !rex::isSafeMode()) {
     rex_cronjob_manager::registerType(ZipJobCleanupCronjob::class);
+    rex_cronjob_manager::registerType(Cronjob\AnonymizeRequestsCronjob::class);
+
+    // Anonymisierung täglich um 3 Uhr (einmal anlegen; danach unter Cronjobs änderbar)
+    if (!rex_config::get('klxm_restricted', 'anonymize_cronjob_seeded', false)) {
+        $hasAnonymize = rex_sql::factory()->getArray('SELECT id FROM ' . rex::getTable('cronjob') . ' WHERE type = ? LIMIT 1', [Cronjob\AnonymizeRequestsCronjob::class]);
+        if ($hasAnonymize === []) {
+            $interval = ['minutes' => '0', 'hours' => '3', 'days' => 'all', 'weekdays' => 'all', 'month' => 'all'];
+            $sql = rex_sql::factory();
+            $sql->setTable(rex::getTable('cronjob'));
+            $sql->setValue('name', '[klxm_restricted] Anfragen anonymisieren');
+            $sql->setValue('description', 'Entfernt E-Mail und Angaben aus Anfragen nach der Frist in den Einstellungen (DSGVO).');
+            $sql->setValue('type', Cronjob\AnonymizeRequestsCronjob::class);
+            $sql->setValue('parameters', '[]');
+            $sql->setValue('interval', (string) json_encode($interval));
+            $sql->setValue('nexttime', rex_sql::datetime(rex_cronjob_manager_sql::calculateNextTime($interval)));
+            $sql->setValue('environment', '|frontend|backend|script|');
+            $sql->setValue('execution_moment', 0);
+            $sql->setValue('execution_start', '0000-00-00 00:00:00');
+            $sql->setValue('status', 1);
+            $sql->addGlobalUpdateFields('klxm_restricted');
+            $sql->addGlobalCreateFields('klxm_restricted');
+            $sql->insert();
+        }
+        rex_config::set('klxm_restricted', 'anonymize_cronjob_seeded', true);
+    }
 
     $cronSetupKey = 'zip_cleanup_cronjob_seeded';
     if (!rex_config::get('klxm_restricted', $cronSetupKey, false)) {
@@ -86,6 +111,8 @@ if (\KLXM\Restricted\Media\DirectAccessGuard::isEnabled()) {
 if (rex::isBackend() && rex::getUser()) {
     // mediaplace (ab 3.7): Freigabe aus der Auswahl erstellen, Freigaben im Detailfenster
     Integration\Mediaplace::register();
+    // Datenschutz: Anonymisierung auch ohne Cronjob, höchstens einmal am Tag
+    Media\RequestPrivacy::runDaily();
     if (in_array(\rex_be_controller::getCurrentPage(), ['mediapool/klxm_restricted_file_share', 'mediapool/klxm_restricted_quick_share', 'klxm_restricted/share_requests'], true)) {
         $shareAddon = rex_addon::get('klxm_restricted');
         rex_view::addCssFile($shareAddon->getAssetsUrl('file-share.css') . '?v=' . $shareAddon->getVersion());

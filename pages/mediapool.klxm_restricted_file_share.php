@@ -204,7 +204,7 @@ if ($func === 'new_share') {
             $prefillFiles[] = $prefillFile;
         }
     }
-    $prefillFiles = array_values(array_unique($prefillFiles));
+    $prefillFiles = Media\SharePermission::split(array_values(array_unique($prefillFiles)))['allowed'];
     if ($prefillFiles !== []) {
         $sourceMode = 'categorized';
         $defaultFormData['categorized_groups'] = [[
@@ -496,7 +496,30 @@ if (rex_request('create_file_share', 'int', 0) === 1) {
                 }
             }
 
-            if ($sourceMode === 'manual' && $validManualFiles === []) {
+            // Teilen nur, was der Benutzer im Medienpool selbst sehen darf (Kategorien und Dateien)
+            $deniedShare = [];
+            if (in_array($sourceMode, ['category', 'manual'], true) && !Media\SharePermission::canAccessCategory($mediaCategoryId)) {
+                $deniedShare[] = 'Medienkategorie #' . $mediaCategoryId;
+            }
+            foreach ($sourceMode === 'manual' ? $validManualFiles : [] as $deniedCheckFile) {
+                if (!Media\SharePermission::canShareFile($deniedCheckFile)) {
+                    $deniedShare[] = $deniedCheckFile;
+                }
+            }
+            foreach ($sourceMode === 'categorized' ? $categorizedGroups : [] as $deniedCheckGroup) {
+                if (($deniedCheckGroup['source'] ?? '') === 'media_category' && !Media\SharePermission::canAccessCategory((int) $deniedCheckGroup['media_category_id'])) {
+                    $deniedShare[] = 'Medienkategorie #' . (int) $deniedCheckGroup['media_category_id'];
+                }
+                foreach ((array) ($deniedCheckGroup['files'] ?? []) as $deniedCheckFile) {
+                    if (!Media\SharePermission::canShareFile((string) $deniedCheckFile)) {
+                        $deniedShare[] = (string) $deniedCheckFile;
+                    }
+                }
+            }
+
+            if ($deniedShare !== []) {
+                echo rex_view::error('Nicht gespeichert – kein Zugriff im Medienpool auf: ' . htmlspecialchars(implode(', ', array_unique($deniedShare))) . '. Bitte diese Dateien entfernen oder eine berechtigte Person bitten.');
+            } elseif ($sourceMode === 'manual' && $validManualFiles === []) {
                 echo rex_view::error('Bitte mindestens eine Datei ankreuzen.');
             } elseif ($sourceMode === 'categorized' && $categorizedGroups === []) {
                 echo rex_view::error('Bitte mindestens eine Rubrik mit Dateien oder einer Medienkategorie anlegen.');
