@@ -49,6 +49,14 @@ if ($share !== null) {
     $files = array_values(array_unique($files));
 }
 
+// Nur Dateien aus Kategorien, auf die der Benutzer im Medienpool Zugriff hat
+$deniedFiles = [];
+if ($share === null) {
+    $split = Media\SharePermission::split($files);
+    $files = $split['allowed'];
+    $deniedFiles = $split['denied'];
+}
+
 $expiryChoices = ['7' => '7 Tage', '30' => '30 Tage', '90' => '90 Tage', '0' => 'unbegrenzt'];
 $created = null;
 $message = '';
@@ -90,6 +98,9 @@ echo '<div class="klxm-share-form klxm-quick">';
 echo '<div class="klxm-share-head"><a class="btn btn-default btn-sm" href="' . $listUrl . '"><i class="rex-icon fa-list" aria-hidden="true"></i> Alle Freigaben</a>';
 echo '<h2 class="klxm-share-title">' . ($share !== null && $created === null ? 'Schnell-Link bearbeiten' : 'Schnell teilen') . '</h2></div>';
 echo $message;
+if ($deniedFiles !== []) {
+    echo rex_view::warning('Nicht übernommen – kein Zugriff auf die Medienkategorie: ' . htmlspecialchars(implode(', ', $deniedFiles)));
+}
 
 $legalMissing = [];
 foreach (['imprint' => 'Impressum', 'privacy' => 'Datenschutz'] as $key => $label) {

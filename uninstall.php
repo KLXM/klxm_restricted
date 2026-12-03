@@ -26,6 +26,7 @@ $tables = [
 	'klxm_restricted_file_share_zip_job',
 	'klxm_restricted_user',
 	'klxm_restricted_role',
+	'klxm_restricted_inquiry',
 ];
 
 foreach ($tables as $tableName) {

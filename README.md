@@ -22,6 +22,8 @@ KLXM Restricted ist eine leichte Alternative zu YCom für typische Freigabe- und
 - [Freigabe anfordern (Formular)](#freigabe-anfordern-formular)
 - [Statistik](#statistik)
 - [Geschützte Dateien und Kategorien](#geschützte-dateien-und-kategorien)
+- [Wer darf teilen?](#wer-darf-teilen)
+- [Datenschutz: Anfragen speichern und anonymisieren](#datenschutz-anfragen-speichern-und-anonymisieren)
 - [Weitere Funktionen](#weitere-funktionen)
 - [Installation und Voraussetzungen](#installation-und-voraussetzungen)
 - [Für Entwickler](#für-entwickler)
@@ -215,6 +217,50 @@ location ~ ^/media/[^/]+$ {
 Wichtig: Wer eine Datei in eine **ungeschützte** Kategorie verschiebt, gibt sie frei – das ist gewollt. In mediaplace
 zeigt das Schloss jederzeit, was geschützt ist. Freigaben liefern Dateien unabhängig vom Schutz aus (über den
 Freigabelink); eine abgelaufene oder gelöschte Freigabe macht nichts dauerhaft frei.
+
+## Wer darf teilen?
+
+Teilen dürfen nur Benutzer mit dem Recht **`klxm_restricted[share]`** (in der Rolle unter *Rechte*; Admins immer).
+Ohne das Recht gibt es in mediaplace keine Knöpfe zum Teilen, die Seiten *Dateiablage teilen* und *Schnell teilen* sind
+gesperrt, ebenso die Medienstatistik mit den Anfragen.
+
+Zusätzlich gilt: **Geteilt werden kann nur, was man im Medienpool selbst sehen darf.** Wer nur auf bestimmte
+Medienkategorien Zugriff hat (Rolle → *Medienpool*), kann nur Dateien aus diesen Kategorien (und ihren
+Unterkategorien) teilen. Andere Dateien werden beim Schnell-Teilen mit Hinweis nicht übernommen; eine Freigabe mit
+fremden Dateien oder Kategorien lässt sich nicht speichern.
+
+Empfehlung: das Recht nur Personen geben, die Material nach außen geben dürfen (z. B. Presse, Geschäftsstelle).
+
+## Datenschutz: Anfragen speichern und anonymisieren
+
+**Was gespeichert wird:** Bei einer Anfrage über das Formular E-Mail-Adresse, die Formularangaben, Zeitpunkt,
+Gültigkeit des persönlichen Links und die Browserkennung; die IP-Adresse nur als Prüfsumme mit eigenem Salz (für die
+Wartezeit gegen Missbrauch). Downloads werden ohne IP und ohne Namen gezählt. Freiwillige Statistik-Angaben enthalten
+keine E-Mail und keine IP.
+
+**YForm-Tabelle „Freigabe-Anfragen“:** Jede Anfrage erscheint zusätzlich unter *Tabellen → Freigabe-Anfragen* – mit
+Suche, Filter, Sortierung und Export (YForm). Freigabe, E-Mail, Angaben (lesbar, z. B. „Firma: Lokalzeitung“), Link
+gültig bis, Mail versendet, anonymisiert. Der Zugangsschlüssel steht dort nicht. Redakteure brauchen für die Tabelle
+zusätzlich das YForm-Tabellenrecht in ihrer Rolle.
+
+![YForm-Tabelle Freigabe-Anfragen](https://raw.githubusercontent.com/KLXM/klxm_restricted/assets/backend-yform-anfragen.png)
+
+**Anonymisierung (DSGVO):** Nach einer Frist – *Einstellungen → Anfragen anonymisieren nach* (Standard **90 Tage nach
+Ablauf des persönlichen Links**) – werden E-Mail, Formularangaben, Browserkennung, IP-Prüfsumme und Zugangsschlüssel
+entfernt, in der YForm-Tabelle ebenso. Freitext-Antworten der Statistik-Angaben werden nach derselben Frist geleert,
+Auswahl-Antworten (z. B. „Presse“) bleiben. Datum, Freigabe und Zahlen bleiben für die Statistik. Es läuft täglich per
+Cronjob „[klxm_restricted] Anfragen anonymisieren“ (3 Uhr, wird angelegt), ohne Cronjob einmal am Tag beim Aufruf des
+Backends. Die Einstellungen zeigen den letzten Lauf.
+
+**Textbaustein für die Datenschutzerklärung** (anpassen):
+
+> **Anforderung von Dateien.** Auf einigen Seiten können Sie Dateien anfordern. Dafür verarbeiten wir Ihre E-Mail-Adresse
+> und die von Ihnen angegebenen Daten, um Ihnen einen persönlichen Link zu senden (Art. 6 Abs. 1 lit. b DSGVO) und
+> Missbrauch zu verhindern (Art. 6 Abs. 1 lit. f DSGVO). Ihre IP-Adresse speichern wir nicht, nur eine nicht
+> rückrechenbare Prüfsumme. [Spätestens] 90 Tage nach Ablauf des Links werden Ihre Angaben anonymisiert; übrig bleibt nur,
+> dass zu einem Zeitpunkt eine Anfrage gestellt wurde. Freiwillige statistische Angaben (z. B. Art der Organisation)
+> werten wir nur zusammengefasst aus. Beim Herunterladen zählen wir, welche Datei wann geladen wurde – ohne Bezug zu
+> Ihrer Person.
 
 ## Weitere Funktionen
 

@@ -1973,6 +1973,7 @@ class BoardShareService
 
         $fields = self::decodeRequestFields($share);
         $payload = [];
+        $payloadLabels = [];
         foreach ($fields as $field) {
             $fieldKey = $field['key'];
             $type = $field['type'];
@@ -1996,6 +1997,7 @@ class BoardShareService
             }
 
             $payload[$fieldKey] = $value;
+            $payloadLabels[$field['label'] !== '' ? $field['label'] : $fieldKey] = $type === 'checkbox' ? ($value === '1' ? 'ja' : 'nein') : $value;
         }
 
         $validDays = (int) ($share['request_valid_days'] ?? 3);
@@ -2034,8 +2036,12 @@ class BoardShareService
             ? rtrim((string) rex::getServer(), '/') . rex_getUrl((int) $share['article_id'])
             : rtrim((string) rex::getServer(), '/') . '/index.php';
         $shareUrl = rtrim((string) rex::getServer(), '/') . self::buildShareUrl($share, $accessToken);
+        RequestPrivacy::mirror($share, $requestId, $email, $payloadLabels, $validUntil);
         $mailSent = self::sendShareRequestMail($email, $articleUrl, $shareUrl, $validDays);
-        self::notifyNewRequest($share, $email, $payload);
+        self::notifyNewRequest($share, $email, $payloadLabels);
+        if ($mailSent) {
+            RequestPrivacy::markMailSent($requestId);
+        }
 
         if ($mailSent) {
             rex_sql::factory()->setQuery(

@@ -33,3 +33,14 @@ rex_sql_table::get(rex::getTable('klxm_restricted_file_share_survey'))
 // Media-Manager-Typ für den geschützten Direktzugriff, .htaccess-Block auf neuen Stand
 require_once __DIR__ . '/lib/Restricted/Media/DirectAccessGuard.php';
 \KLXM\Restricted\Media\DirectAccessGuard::ensureMediaType();
+
+rex_sql_table::get(rex::getTable('klxm_restricted_file_share_request'))
+    ->ensureColumn(new rex_sql_column('anonymized_at', 'datetime', true))
+    ->alter();
+
+// Datenschutz: YForm-Tabelle „Freigabe-Anfragen“ und Frist (Standard 90 Tage nach Ablauf des Links)
+require_once __DIR__ . '/lib/Restricted/Media/RequestPrivacy.php';
+\KLXM\Restricted\Media\RequestPrivacy::ensureYformTable();
+if (rex_addon::get('klxm_restricted')->getConfig('request_retention_days') === null) {
+    rex_addon::get('klxm_restricted')->setConfig('request_retention_days', \KLXM\Restricted\Media\RequestPrivacy::DEFAULT_DAYS);
+}

@@ -4,6 +4,20 @@ Alle nennenswerten Änderungen an diesem Addon werden in dieser Datei dokumentie
 
 ## [Unreleased]
 
+## [2.4.0] - 2026-12-03
+
+### Neu
+- **Anonymisierung von Anfragen (DSGVO):** nach einer Frist (Standard 90 Tage nach Ablauf des persönlichen Links) werden E-Mail, Formularangaben, Browserkennung, IP-Prüfsumme und Zugangsschlüssel entfernt; Freitext-Antworten der Statistik-Angaben ebenso, Auswahl-Antworten bleiben. Täglicher Cronjob (wird angelegt), Rückfall einmal am Tag beim Aufruf des Backends, letzter Lauf in den Einstellungen.
+- **YForm-Tabelle „Freigabe-Anfragen“:** jede Anfrage zusätzlich als YForm-Datensatz (Suche, Filter, Export), Angaben lesbar, ohne Zugangsschlüssel; wird mit anonymisiert.
+- Benachrichtigungsmail nennt die Feldbeschriftungen statt interner Schlüssel.
+
+### Sicherheit
+- **Teilen nur, was man im Medienpool sehen darf:** Dateien und Kategorien ohne Medienpool-Zugriff des Benutzers lassen sich nicht mehr teilen (vorher reichte der Dateiname in der Adresse). Schnell-Teilen übernimmt sie nicht, Freigaben mit solchen Dateien werden nicht gespeichert, mediaplace zeigt den Knopf nicht.
+
+### Doku
+- README: „Wer darf teilen?“, „Datenschutz: Anfragen speichern und anonymisieren“ mit Textbaustein für die Datenschutzerklärung; Redakteurs-Handbuch: Rechte und Datenschutz.
+
+### Auslieferung
 - Kein Installer-Upload mehr: Zu jedem Release hängt ein Workflow ein installierbares ZIP mit Composer-Paketen an (manuelle Installation).
 
 ## [2.3.0] - 2026-12-03
