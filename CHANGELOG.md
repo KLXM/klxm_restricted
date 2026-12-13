@@ -4,6 +4,17 @@ Alle nennenswerten Änderungen an diesem Addon werden in dieser Datei dokumentie
 
 ## [Unreleased]
 
+## [2.9.0] - 2026-12-13
+
+### Neu
+- **Zugriffsanfragen: Freigeben erzeugt einen echten Zugang** (Issue #1). Beim Freigeben einer Anfrage auf eine geschützte Seite entsteht ein Zugangslink für genau diesen Artikel, auch für Gäste ohne Konto. Er wird per E-Mail verschickt und einmal im Backend angezeigt. Token nur als SHA-256-Hash gespeichert, Vergleich mit `hash_equals`, Ablauf einstellbar (Einstellungen → *Zugangslink gültig*, Standard 7 Tage). Beim Öffnen wird der Zugang in der Sitzung gemerkt und der Token aus der Adresse entfernt; Ablauf und Widerruf gelten sofort.
+- Spalte **Zugang** in der Liste (aktiv/abgelaufen/widerrufen, Aufrufe), Aktionen **Widerrufen** und **Neuen Link senden**. Ablehnen widerruft einen laufenden Zugang. Neu laden der Seite erzeugt keinen weiteren Link.
+- Neue Tabelle `klxm_restricted_access_token`, Klasse `Frontend\AccessToken`.
+- **Einstellung „Geschützte Seite ohne Zugriff“:** wie bisher zur Login-Seite leiten (Standard) oder „Seite nicht gefunden“ (404) ausgeben, wenn für die Seite keine Anfragen erlaubt sind. Seiten mit „Anfrage erlaubt“ leiten weiter zur Login-Seite mit Anfrageformular; gültige Zugangslinks funktionieren in beiden Fällen. Die 404-Seite ist die Fehlerseite der Domain (YRewrite) bzw. der Struktur.
+
+### Geändert
+- **Datenschutz:** E-Mail-Adresse und Nachricht erledigter Zugriffsanfragen werden nach der Frist für Anfragen gelöscht, sobald kein Zugang mehr läuft (bisher blieben sie dauerhaft gespeichert).
+
 ## [2.8.0] - 2026-12-13
 
 ### Neu

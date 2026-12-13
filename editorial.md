@@ -228,13 +228,24 @@ Hinterlegte Schutzmechanismen:
 
 Neben Share-Anfragen kann es (abhängig von Konfiguration und Modus) auch klassische Zugriffsanfragen auf geschützte Inhalte geben.
 
-Typische Eigenschaften:
+Pfad im Backend: `KLXM Restricted > Zugriff > Zugriffsanfragen`
 
-- Bezug auf Artikel/Kategorie
-- Statusverwaltung (offen, bearbeitet)
-- Bearbeiterhinweise
+- **Freigeben** erstellt einen **Zugangslink** für genau die angefragte Seite und schickt ihn per E-Mail an die
+  anfragende Person – auch an Gäste ohne Konto. Der Link wird einmal angezeigt (zum Kopieren, falls die E-Mail nicht
+  ankommt) und gilt einige Tage (Einstellungen → *Zugangslink gültig*, Standard 7 Tage).
+- Wer den Link öffnet, sieht die Seite in diesem Browser, bis der Link abläuft. Andere geschützte Seiten bleiben gesperrt.
+- In der Spalte **Zugang** steht, ob der Link aktiv, abgelaufen oder widerrufen ist und wie oft er geöffnet wurde.
+- **Widerrufen** sperrt den Link sofort, **Neuen Link senden** ersetzt ihn (der alte gilt dann nicht mehr).
+- **Ablehnen** schließt die Anfrage ohne Zugang.
+- E-Mail-Adresse und Nachricht werden nach der Frist für Anfragen (Einstellungen → Datenschutz) gelöscht, sobald kein
+  Zugang mehr läuft.
 
-Ob und wie dieser Bereich für Redakteure sichtbar ist, hängt von der Rechtevergabe und vom Betriebsmodus ab.
+Ob eine Seite angefragt werden kann, legt ihr in der **Rechte-Matrix** fest („Anfrage erlaubt“ je Kategorie oder
+Artikel, gilt auch für Unterseiten). Was Besucher ohne Zugriff sehen, steht unter Einstellungen → *Geschützte Seite ohne
+Zugriff*: Weiterleitung zur Login-Seite (Standard, mit Anfrageformular, wenn Anfragen erlaubt sind) oder „Seite nicht
+gefunden“ (404) für Seiten ohne Anfrage-Möglichkeit – dann bleibt verborgen, dass es sie gibt.
+
+Mit YCom gibt es diesen Bereich nicht; dort regelt YCom die Anmeldung.
 
 ## 4. Freigabe-Anfragen und Statistiken
 
