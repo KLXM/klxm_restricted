@@ -775,7 +775,8 @@ class BoardShareService
         $passwordUnlocked = $access['password_unlocked'];
         $requestId = $access['request_id'];
 
-        if ($share === null || (int) ($share['status'] ?? 0) !== 1) {
+        // Offline-Freigaben nur für angemeldete REDAXO-Benutzer (Vorschau auf der Freigabe-Seite)
+        if ($share === null || ((int) ($share['status'] ?? 0) !== 1 && !self::isRedaxoUserLoggedIn())) {
             self::sendText('Freigabe nicht gefunden.', rex_response::HTTP_NOT_FOUND);
         }
         // Passwort in dieser Sitzung schon eingegeben (Freigabe-Seite bzw. Schnell-Link) – vorher wurde das hier

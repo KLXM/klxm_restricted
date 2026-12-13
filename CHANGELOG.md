@@ -4,6 +4,11 @@ Alle nennenswerten Änderungen an diesem Addon werden in dieser Datei dokumentie
 
 ## [Unreleased]
 
+## [2.7.1] - 2026-12-13
+
+### Behoben
+- **Vorschau offline:** Angemeldete REDAXO-Benutzer sahen auf einer offline geschalteten Freigabe keine Vorschaubilder und konnten keine Dateien laden („Freigabe nicht gefunden.“). Gäste erhalten weiterhin 404.
+
 ## [2.7.0] - 2026-12-13
 
 ### Neu
