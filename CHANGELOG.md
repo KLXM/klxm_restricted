@@ -4,6 +4,14 @@ Alle nennenswerten Änderungen an diesem Addon werden in dieser Datei dokumentie
 
 ## [Unreleased]
 
+## [2.7.1] - 2026-12-13
+
+### Geändert
+- **Reihenfolge bei Freigaben aus einer Medienkategorie:** nach Titel (natürliche Sortierung, „2 …“ vor „10 …“), ohne Titel nach Dateiname. Die Reihenfolge lässt sich so über nummerierte Titel im Medienpool steuern. Auch die Sortierung durch Besucher ist jetzt natürlich.
+
+### Behoben
+- **Vorschau offline:** Angemeldete REDAXO-Benutzer sahen auf einer offline geschalteten Freigabe keine Vorschaubilder und konnten keine Dateien laden („Freigabe nicht gefunden.“). Gäste erhalten weiterhin 404.
+
 ## [2.7.0] - 2026-12-13
 
 ### Neu
