@@ -747,6 +747,15 @@ class BoardShareService
             ];
         }
 
+        // Reihenfolge über den Titel aus dem Medienpool steuerbar („1 …“, „2 …“, „10 …“ – natürliche Sortierung),
+        // ohne Titel zählt der Dateiname
+        usort($result, static function (array $a, array $b): int {
+            $aKey = trim($a['title']) !== '' ? trim($a['title']) : $a['filename'];
+            $bKey = trim($b['title']) !== '' ? trim($b['title']) : $b['filename'];
+
+            return strnatcasecmp($aKey, $bKey) ?: strnatcasecmp($a['filename'], $b['filename']);
+        });
+
         return $result;
     }
 
@@ -1443,12 +1452,12 @@ class BoardShareService
                 $aFilename = strtolower((string) ($a['filename'] ?? ''));
                 $bFilename = strtolower((string) ($b['filename'] ?? ''));
 
-                $result = $aCategory <=> $bCategory;
+                $result = strnatcmp($aCategory, $bCategory);
                 if ($result === 0) {
-                    $result = $aTitle <=> $bTitle;
+                    $result = strnatcmp($aTitle, $bTitle);
                 }
                 if ($result === 0) {
-                    $result = $aFilename <=> $bFilename;
+                    $result = strnatcmp($aFilename, $bFilename);
                 }
 
                 return $dir === 'desc' ? (-1 * $result) : $result;
