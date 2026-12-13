@@ -370,6 +370,11 @@ Backends. Die Einstellungen zeigen den letzten Lauf.
   Medienpool nur noch an berechtigte Besucher aus.
 - **Benutzer, Rollen, Sessions, Zugriffsanfragen:** eigener Login mit Registrierung, Profil und **Passkeys** (WebAuthn);
   Fragmente für UIkit 3, Bootstrap und Tailwind. Admins können sich zum Prüfen als Benutzer anmelden.
+- **Zugriffsanfragen mit Zugangslink:** Beim Freigeben einer Anfrage auf eine geschützte Seite bekommt die Person – auch
+  ein Gast ohne Konto – einen Link per E-Mail, der genau diese Seite öffnet (Token nur als SHA-256-Hash gespeichert,
+  Ablauf einstellbar, Standard 7 Tage, Widerruf und neuer Link im Backend, Zähler für Aufrufe). Der Token wird beim
+  Öffnen in der Sitzung gemerkt und aus der Adresse entfernt; Ablauf und Widerruf gelten sofort. Tabelle
+  `klxm_restricted_access_token`, Klasse `Frontend\AccessToken`.
 - **Pastebin:** Einmal-Notizen mit Passwort, Ablauf, Anhängen und Selbstzerstörung nach dem Abruf.
 - **Mit YCom:** Das AddOn erkennt YCom und beschränkt sich auf Freigaben und Schutzregeln; Anmeldung und Mitglieder
   bleiben bei YCom.

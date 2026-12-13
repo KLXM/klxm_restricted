@@ -25,6 +25,7 @@ $tables = [
 	'klxm_restricted_file_share_survey',
 	'klxm_restricted_file_share_zip_job',
 	'klxm_restricted_file_quota',
+	'klxm_restricted_access_token',
 	'klxm_restricted_user',
 	'klxm_restricted_role',
 	'klxm_restricted_inquiry',

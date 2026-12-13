@@ -97,6 +97,10 @@ if ((string) $field->getValue() === '') {
     $field->setValue('1');
 }
 
+$field = $form->addInputField('number', 'access_token_valid_days', null, ['class' => 'form-control', 'min' => '1', 'max' => '365', 'step' => '1']);
+$field->setLabel('Zugangslink gültig (Tage)');
+$field->setNotice('Beim Freigeben einer Zugriffsanfrage bekommt die Person einen Link per E-Mail, der genau die angefragte Seite öffnet. Leer = ' . \KLXM\Restricted\Frontend\AccessToken::DEFAULT_DAYS . ' Tage.');
+
 $field = $form->addInputField('text', 'share_brand_title', null, ['class' => 'form-control']);
 $field->setLabel('Downloadseite Branding: Titel');
 $field->setNotice('Optionaler Titel oberhalb der öffentlichen Share- und Pastebin-Seiten.');
@@ -156,7 +160,7 @@ echo $fragment->parse('core/page/section.php');
 $lastRun = (int) rex_addon::get('klxm_restricted')->getConfig('privacy_last_run', 0);
 $lastResult = (array) rex_addon::get('klxm_restricted')->getConfig('privacy_last_result', []);
 echo \rex_view::info($lastRun > 0
-    ? 'Anonymisierung zuletzt am ' . date('d.m.Y, H:i', $lastRun) . ' Uhr: ' . (int) ($lastResult['requests'] ?? 0) . ' Anfrage(n), ' . (int) ($lastResult['survey'] ?? 0) . ' Statistik-Angabe(n) anonymisiert.'
+    ? 'Anonymisierung zuletzt am ' . date('d.m.Y, H:i', $lastRun) . ' Uhr: ' . (int) ($lastResult['requests'] ?? 0) . ' Anfrage(n), ' . (int) ($lastResult['survey'] ?? 0) . ' Statistik-Angabe(n), ' . (int) ($lastResult['access'] ?? 0) . ' Zugriffsanfrage(n)/Zugang(e) anonymisiert.'
     : 'Die Anonymisierung ist noch nicht gelaufen (täglich per Cronjob bzw. beim nächsten Aufruf des Backends).');
 
 // Nach dem Speichern: media/.htaccess an die Einstellung anpassen

@@ -104,7 +104,7 @@ final class RequestPrivacy
     public static function anonymize(?int $days = null): array
     {
         $days ??= self::retentionDays();
-        $result = ['requests' => 0, 'inquiries' => 0, 'survey' => 0];
+        $result = ['requests' => 0, 'inquiries' => 0, 'survey' => 0, 'access' => 0];
         if ($days <= 0) {
             return $result;
         }
@@ -130,6 +130,16 @@ final class RequestPrivacy
                 $result['inquiries'] = $sql->getRows();
             }
         }
+
+        // Zugriffsanfragen (geschützte Seiten): E-Mail und Nachricht entfernen, wenn erledigt und kein Zugang mehr läuft
+        $result['access'] = \KLXM\Restricted\Frontend\AccessToken::anonymize($cutoff);
+        $sql = rex_sql::factory();
+        $sql->setQuery(
+            'UPDATE ' . rex::getTable('klxm_restricted_access_request') . " r SET r.email = '', r.message = NULL WHERE r.email <> '' AND r.status <> 'open' AND r.updatedate < ? "
+            . 'AND NOT EXISTS (SELECT 1 FROM ' . rex::getTable('klxm_restricted_access_token') . " t WHERE t.request_id = r.id AND t.status = 'active' AND t.expires_at >= ?)",
+            [$cutoff, $cutoff],
+        );
+        $result['access'] += $sql->getRows();
 
         // Statistik-Angaben: Freitexte entfernen, Auswahl-Antworten behalten
         $shares = [];

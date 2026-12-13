@@ -302,6 +302,10 @@ if (rex::isFrontend()) {
         }
 
         if (!$permissionManager->checkArticleAccess($auth->getUser(), $articleId)) {
+            // Freigegebene Zugriffsanfrage: gültiger Zugangslink öffnet genau diesen Artikel
+            if (\KLXM\Restricted\Frontend\AccessToken::grantsArticle($articleId)) {
+                return;
+            }
             if ($configuredLoginArticleId === 0 && $articleId === $loginArticleId) {
                 rex_response::setStatus(rex_response::HTTP_FORBIDDEN);
                 rex_response::sendCacheControl();

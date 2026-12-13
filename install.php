@@ -51,6 +51,25 @@ rex_sql_table::get(rex::getTable('klxm_restricted_access_request'))
     ->ensureIndex(new rex_sql_index('idx_request_status', ['status']))
     ->ensure();
 
+// Zugangslinks für freigegebene Zugriffsanfragen (auch Gäste): Token nur als Hash, mit Ablauf und Widerruf
+rex_sql_table::get(rex::getTable('klxm_restricted_access_token'))
+    ->ensurePrimaryIdColumn()
+    ->ensureColumn(new rex_sql_column('request_id', 'int(10) unsigned'))
+    ->ensureColumn(new rex_sql_column('article_id', 'int(10) unsigned'))
+    ->ensureColumn(new rex_sql_column('email', 'varchar(191)', false, ''))
+    ->ensureColumn(new rex_sql_column('token_hash', 'varchar(64)'))
+    ->ensureColumn(new rex_sql_column('expires_at', 'datetime'))
+    ->ensureColumn(new rex_sql_column('status', 'varchar(16)', false, 'active'))
+    ->ensureColumn(new rex_sql_column('use_count', 'int(10) unsigned', false, '0'))
+    ->ensureColumn(new rex_sql_column('last_used_at', 'datetime', true))
+    ->ensureColumn(new rex_sql_column('created_by', 'varchar(191)', true))
+    ->ensureColumn(new rex_sql_column('createdate', 'datetime'))
+    ->ensureColumn(new rex_sql_column('revoked_at', 'datetime', true))
+    ->ensureColumn(new rex_sql_column('revoked_by', 'varchar(191)', true))
+    ->ensureIndex(new rex_sql_index('idx_klxm_access_token_hash', ['token_hash'], rex_sql_index::UNIQUE))
+    ->ensureIndex(new rex_sql_index('idx_klxm_access_token_request', ['request_id']))
+    ->ensure();
+
 // 4. Database-backed frontend sessions
 rex_sql_table::get(rex::getTable('klxm_restricted_session'))
     ->ensurePrimaryIdColumn()
