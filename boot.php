@@ -306,6 +306,20 @@ if (rex::isFrontend()) {
             if (\KLXM\Restricted\Frontend\AccessToken::grantsArticle($articleId)) {
                 return;
             }
+            // Einstellung: Seiten ohne Anfrage-Möglichkeit als „nicht gefunden“ ausgeben statt zum Login zu leiten
+            if (rex_addon::get('klxm_restricted')->getConfig('denied_behavior', 'login') === 'notfound'
+                && !$permissionManager->isAccessRequestEnabledForArticle($articleId)) {
+                $notFoundId = (int) rex_article::getNotfoundArticleId();
+                rex_response::setStatus(rex_response::HTTP_NOT_FOUND);
+                if ($notFoundId > 0 && $notFoundId !== $articleId && $permissionManager->checkArticleAccess($auth->getUser(), $notFoundId)) {
+                    rex_addon::get('structure')->setProperty('article_id', $notFoundId);
+
+                    return;
+                }
+                rex_response::sendCacheControl();
+                rex_response::sendContent('Seite nicht gefunden.');
+                exit;
+            }
             if ($configuredLoginArticleId === 0 && $articleId === $loginArticleId) {
                 rex_response::setStatus(rex_response::HTTP_FORBIDDEN);
                 rex_response::sendCacheControl();

@@ -240,6 +240,11 @@ Pfad im Backend: `KLXM Restricted > Zugriff > Zugriffsanfragen`
 - E-Mail-Adresse und Nachricht werden nach der Frist für Anfragen (Einstellungen → Datenschutz) gelöscht, sobald kein
   Zugang mehr läuft.
 
+Ob eine Seite angefragt werden kann, legt ihr in der **Rechte-Matrix** fest („Anfrage erlaubt“ je Kategorie oder
+Artikel, gilt auch für Unterseiten). Was Besucher ohne Zugriff sehen, steht unter Einstellungen → *Geschützte Seite ohne
+Zugriff*: Weiterleitung zur Login-Seite (Standard, mit Anfrageformular, wenn Anfragen erlaubt sind) oder „Seite nicht
+gefunden“ (404) für Seiten ohne Anfrage-Möglichkeit – dann bleibt verborgen, dass es sie gibt.
+
 Mit YCom gibt es diesen Bereich nicht; dort regelt YCom die Anmeldung.
 
 ## 4. Freigabe-Anfragen und Statistiken

@@ -97,6 +97,16 @@ if ((string) $field->getValue() === '') {
     $field->setValue('1');
 }
 
+$field = $form->addSelectField('denied_behavior');
+$field->setLabel('Geschützte Seite ohne Zugriff');
+$select = $field->getSelect();
+$select->addOption('Zur Login-Seite leiten (mit Anfrageformular, wenn Anfragen erlaubt sind)', 'login');
+$select->addOption('„Seite nicht gefunden“ (404), wenn für die Seite keine Anfragen erlaubt sind', 'notfound');
+if ((string) $field->getValue() === '') {
+    $field->setValue('login');
+}
+$field->setNotice('Mit 404 bleibt verborgen, dass es die Seite gibt. Seiten mit erlaubten Anfragen (Rechte-Matrix: „Anfrage erlaubt“) leiten weiter zur Login-Seite mit Anfrageformular. Wer ein Konto hat, kann sich trotzdem über die Login-Seite anmelden und die Seite danach öffnen.');
+
 $field = $form->addInputField('number', 'access_token_valid_days', null, ['class' => 'form-control', 'min' => '1', 'max' => '365', 'step' => '1']);
 $field->setLabel('Zugangslink gültig (Tage)');
 $field->setNotice('Beim Freigeben einer Zugriffsanfrage bekommt die Person einen Link per E-Mail, der genau die angefragte Seite öffnet. Leer = ' . \KLXM\Restricted\Frontend\AccessToken::DEFAULT_DAYS . ' Tage.');
