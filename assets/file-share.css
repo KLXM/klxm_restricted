@@ -72,3 +72,15 @@ body.rex-theme-dark .klxm-stats-bar-track { background: #3b4652; }
 /* Ordner schützen */
 .klxm-protect .klxm-protect-roles { margin: 0 0 10px 24px; padding: 6px 14px; border-left: 3px solid #d8dee6; }
 .klxm-protect .klxm-protect-roles .checkbox small { margin-left: 4px; }
+
+/* Fragen-Baukasten (Statistik-Angaben) */
+#klxm-survey-builder .klxm-survey-card { margin-bottom: 10px; }
+.klxm-survey-card-head { display: flex; gap: 8px; align-items: center; }
+.klxm-survey-card-head .form-control { flex: 1 1 auto; font-weight: 600; }
+.klxm-survey-no { flex: 0 0 auto; width: 26px; height: 26px; border-radius: 50%; background: #324050; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; }
+.klxm-survey-tools { flex: 0 0 auto; display: flex; }
+.klxm-survey-type { margin: 10px 0 6px 34px; }
+.klxm-survey-type .radio-inline { margin-right: 14px; }
+.klxm-survey-options { margin-left: 34px; }
+.klxm-survey-options[hidden] { display: none; }
+.klxm-request-options[hidden] { display: none !important; }
