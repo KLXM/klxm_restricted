@@ -4,6 +4,21 @@ Alle nennenswerten Änderungen an diesem Addon werden in dieser Datei dokumentie
 
 ## [Unreleased]
 
+## [2.7.0] - 2026-12-13
+
+### Neu
+- **Statistik-Angaben im Anfrageformular (Pflicht):** Schritt 7 bietet jetzt *Nicht fragen*, *Im Anfrageformular – Pflicht* und *Vor den Dateien – freiwillig*. Im Anfrageformular stehen die Fragen unter der E-Mail-Adresse (bis 8 Antworten untereinander, mehr als Liste, nur eine Antwort); erst wenn alle beantwortet sind, geht der Link raus. Die Angaben werden ohne E-Mail-Adresse gespeichert, bleiben nach der Anonymisierung erhalten und sind mit allen Downloads über den persönlichen Link verknüpft – auch in einer neuen Sitzung. Wer den allgemeinen Freigabelink ohne Anfrage öffnet, wird freiwillig vor den Dateien gefragt.
+- **Download-Kontingent je Datei:** gilt über alle Freigaben, Einzel- und ZIP-Downloads (jede Datei im ZIP zählt einmal). Festlegen im Detailfenster von mediaplace oder unter *Dateien teilen → Download-Kontingente* (Stand, ändern, Zähler zurücksetzen, entfernen). Ausgeschöpfte Dateien werden nicht mehr angeboten und fehlen im ZIP. Kontingente der Freigabe gelten weiter, es zählt das zuerst erschöpfte. Beim Umbenennen (mediaplace) wandert das Kontingent mit, beim Löschen wird es entfernt. Neue Tabelle `klxm_restricted_file_quota`, Klasse `FileQuota`, rex-api `klxm_restricted_file_quota`.
+- **PDF-Bericht neu** (mit pdfout): Kennzahlen, Statistik-Angaben mit Anteilen, Downloads nach Angaben, Dateien mit Kontingent, Verlauf nach Monaten – ohne E-Mail-Adressen. Knopf auch neben „CSV Statistik-Angaben“.
+- **mediaplace:** Geschützte Ordner zeigen ein Schloss statt des Ordnersymbols.
+
+### Geändert
+- Auswahlfragen mit vielen Antworten (z. B. 23 Institutionen) werden in der Auswertung als Auswahl gezeigt, nicht als Freitext – maßgeblich ist jetzt die Fragenliste der Freigabe.
+- Anfrageformular: Nach einem Fehler bleiben E-Mail-Adresse und Statistik-Angaben ausgefüllt.
+
+### Behoben
+- Dateiliste der Freigabe in schmalen Inhaltsbereichen (z. B. neben einer Seitenleiste): Die Spalte „Titel / Datei“ fiel auf 0 Pixel zusammen. Spalten werden jetzt nach der Breite des Inhaltsbereichs ausgeblendet (Container Queries), nicht nach der Fensterbreite.
+
 ## [2.6.0] - 2026-12-03
 
 ### Neu

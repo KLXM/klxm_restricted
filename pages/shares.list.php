@@ -188,7 +188,7 @@ $defaultFormData = [
     'legal_privacy' => '',
     'legal_terms' => '',
     'legal_terms_required' => false,
-    'survey_enabled' => false,
+    'survey_enabled' => 0,
     'survey_intro' => '',
     'survey_questions' => '',
 ];
@@ -251,7 +251,7 @@ if (is_array($editShare)) {
     $defaultFormData['legal_privacy'] = (string) ($editShare['legal_privacy'] ?? '');
     $defaultFormData['legal_terms'] = (string) ($editShare['legal_terms'] ?? '');
     $defaultFormData['legal_terms_required'] = (int) ($editShare['legal_terms_required'] ?? 0) === 1;
-    $defaultFormData['survey_enabled'] = (int) ($editShare['survey_enabled'] ?? 0) === 1;
+    $defaultFormData['survey_enabled'] = (int) ($editShare['survey_enabled'] ?? 0);
     $defaultFormData['survey_intro'] = (string) ($editShare['survey_intro'] ?? '');
     $defaultFormData['survey_questions'] = (string) ($editShare['survey_questions'] ?? '');
 
@@ -332,7 +332,7 @@ if (rex_request('create_file_share', 'int', 0) === 1) {
         $categorizedGroupManualFiles = rex_request('categorized_group_manual_files', 'array', []);
         $categorizedGroupManualMedialists = rex_request('categorized_group_manual_medialist', 'array', []);
         // Rechtliches: Adresse hat Vorrang vor der gewählten Seite
-        $surveyEnabled = rex_request('survey_enabled', 'int', 0) === 1;
+        $surveyEnabled = rex_request('survey_enabled', 'int', 0);
         $surveyIntro = rex_request('survey_intro', 'string', '');
         $surveyQuestions = rex_request('survey_questions', 'string', '');
         $legal = ['terms_required' => rex_request('legal_terms_required', 'int', 0) === 1];
@@ -939,7 +939,8 @@ if ($selectedCategoryId <= 0) {
     echo '<div class="panel panel-default">';
     echo '<div class="panel-heading"><strong>Kontingent je Datei</strong></div>';
     echo '<div class="panel-body">';
-    echo '<p class="help-block">Zeilenweise via Mediapool-Picker wählen und Anzahl setzen. Ist das Kontingent erreicht, wird die Datei im Frontend nicht mehr zum Download angeboten.</p>';
+    echo '<p class="help-block">Nur für <strong>diese</strong> Freigabe: zeilenweise via Mediapool-Picker wählen und Anzahl setzen. Ist das Kontingent erreicht, wird die Datei im Frontend nicht mehr zum Download angeboten.</p>';
+    echo '<p class="help-block"><i class="rex-icon fa-info-circle"></i> Soll eine Datei <strong>insgesamt</strong> nur begrenzt oft geladen werden (über alle Freigaben, auch in ZIPs), das Kontingent an der Datei festlegen: in mediaplace im Detailfenster oder unter <a href="' . rex_url::backendPage('klxm_restricted/shares/quotas') . '">Download-Kontingente</a>. Es gilt dann automatisch in jeder Freigabe; meist braucht ihr hier nichts einzutragen.</p>';
 
     $limitRows = is_array($defaultFormData['file_download_limit_rows']) ? $defaultFormData['file_download_limit_rows'] : [];
 
@@ -1075,13 +1076,24 @@ if ($selectedCategoryId <= 0) {
 
     $closeSection();
 
-    $openSection(7, 'Statistik-Angaben', 'Optional. Vor den Dateien ein kurzer, freiwilliger Fragebogen – „Überspringen“ ist immer möglich, gefragt wird einmal je Sitzung. Downloads werden mit den Angaben verknüpft und unter Medienstatistik ausgewertet.', 'fa-bar-chart');
-    echo '<div class="checkbox"><label><input type="checkbox" name="survey_enabled" value="1"' . ((bool) $defaultFormData['survey_enabled'] ? ' checked' : '') . '> Statistik-Angaben abfragen</label></div>';
-    echo '<div class="form-group"><label for="survey_intro">Einleitung</label>';
+    $openSection(7, 'Statistik-Angaben', 'Optional. Ein paar Fragen, z. B. nach Institution oder Anlass. Downloads werden mit den Angaben verknüpft und unter „Statistik und Anfragen“ ausgewertet – ohne E-Mail-Adresse, auch nach der Anonymisierung.', 'fa-bar-chart');
+    $surveyMode = (int) $defaultFormData['survey_enabled'];
+    $surveyModes = [
+        0 => ['Nicht fragen', ''],
+        2 => ['Im Anfrageformular – Pflicht', 'Die Fragen stehen im Anfrageformular unter der E-Mail-Adresse und müssen beantwortet werden. Erst dann geht der Link raus. Nur mit Anfrageformular (Schritt 6). Wer den Link direkt von euch bekommt (ohne Anfrage), wird freiwillig vor den Dateien gefragt.'],
+        1 => ['Vor den Dateien – freiwillig', 'Ein kurzer Fragebogen, bevor die Dateien erscheinen. „Überspringen“ ist immer möglich, gefragt wird einmal je Sitzung.'],
+    ];
+    echo '<div class="form-group">';
+    foreach ($surveyModes as $modeValue => [$modeLabel, $modeHelp]) {
+        echo '<div class="radio"><label><input type="radio" name="survey_enabled" value="' . $modeValue . '"' . ($surveyMode === $modeValue ? ' checked' : '') . '> <strong>' . $modeLabel . '</strong>'
+            . ($modeHelp !== '' ? '<br><span class="text-muted">' . $modeHelp . '</span>' : '') . '</label></div>';
+    }
+    echo '</div>';
+    echo '<div class="form-group"><label for="survey_intro">Einleitung</label> <small class="text-muted">– steht über den Fragen</small>';
     echo '<textarea id="survey_intro" class="form-control" name="survey_intro" rows="2" placeholder="Zu statistischen Zwecken fragen wir freiwillig ein paar Angaben ab. Sie werden nur zusammengefasst ausgewertet.">' . htmlspecialchars((string) $defaultFormData['survey_intro']) . '</textarea></div>';
     echo '<div class="form-group"><label for="survey_questions">Fragen – eine je Zeile</label>';
     echo '<textarea id="survey_questions" class="form-control klxm-share-mono" name="survey_questions" rows="5" placeholder="Organisation | Presse | Behörde | Verein | Unternehmen | Privat&#10;Wofür nutzen Sie das Material?&#10;Region | Nord | Süd | West | Ost | Ausland">' . htmlspecialchars((string) $defaultFormData['survey_questions']) . '</textarea>';
-    echo '<p class="help-block">Nur die Frage = Freitext. Mit <code>|</code> getrennte Antworten = Auswahl (bis 5 als Optionen, mehr als Liste). Alle Fragen sind freiwillig. Das Land wird zusätzlich erfasst, wenn der Server es mitliefert (z. B. Cloudflare) – IP-Adressen werden nicht gespeichert.</p></div>';
+    echo '<p class="help-block">Nur die Frage = Freitext. Mit <code>|</code> getrennte Antworten = Auswahl (vor den Dateien bis 5 als Optionen, im Anfrageformular bis 8, mehr als Liste). Im Anfrageformular sind alle Fragen Pflicht, sonst freiwillig. „Sonstige“ einfach als letzte Antwort anhängen. Das Land wird zusätzlich erfasst, wenn der Server es mitliefert (z. B. Cloudflare) – IP-Adressen werden nicht gespeichert.</p></div>';
     $closeSection();
 
     echo '<div style="margin-top:15px;">';

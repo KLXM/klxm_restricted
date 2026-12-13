@@ -179,6 +179,18 @@ rex_sql_table::get(rex::getTable('klxm_restricted_file_share_survey'))
     ->ensureIndex(new rex_sql_index('idx_klxm_file_share_survey_share', ['share_id']))
     ->ensure();
 
+// Download-Kontingent je Datei (gilt für alle Freigaben, Einzel- und ZIP-Downloads)
+rex_sql_table::get(rex::getTable('klxm_restricted_file_quota'))
+    ->ensurePrimaryIdColumn()
+    ->ensureColumn(new rex_sql_column('filename', 'varchar(191)'))
+    ->ensureColumn(new rex_sql_column('max_downloads', 'int(10) unsigned', false, '0'))
+    ->ensureColumn(new rex_sql_column('counted_from', 'datetime', true))
+    ->ensureColumn(new rex_sql_column('createdate', 'datetime'))
+    ->ensureColumn(new rex_sql_column('updatedate', 'datetime'))
+    ->ensureColumn(new rex_sql_column('updateuser', 'varchar(191)', true))
+    ->ensureIndex(new rex_sql_index('idx_klxm_file_quota_filename', ['filename'], rex_sql_index::UNIQUE))
+    ->ensure();
+
 // 9. Async ZIP jobs for file shares
 rex_sql_table::get(rex::getTable('klxm_restricted_file_share_zip_job'))
     ->ensurePrimaryIdColumn()

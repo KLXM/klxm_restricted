@@ -9,3 +9,15 @@
 #mp-overlay .klxm-restricted-mp-protected { margin: 0 0 8px; font-size: 13px; color: #92400e; }
 #mp-overlay .klxm-restricted-mp-hint { margin: 4px 0 8px; padding: 8px 10px; border-radius: 6px; font-size: 12px; background: rgba(180, 83, 9, .08); border-left: 3px solid #d97706; }
 #mp-overlay .klxm-restricted-mp-hint i { color: #b45309; margin-right: 4px; }
+/* Download-Kontingent im Detailfenster */
+#mp-overlay .klxm-restricted-quota { margin: 10px 0 8px; padding-top: 8px; border-top: 1px solid var(--mp-border, rgba(0, 0, 0, .08)); }
+#mp-overlay .klxm-restricted-quota-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0; }
+#mp-overlay .klxm-restricted-quota-max { width: 8em; }
+#mp-overlay .klxm-restricted-quota-state { font-size: 13px; color: inherit; }
+#mp-overlay .klxm-restricted-quota.is-exhausted .klxm-restricted-quota-state { color: #b42318; font-weight: 600; }
+#mp-overlay .klxm-restricted-quota-msg { margin: 0; font-size: 12px; min-height: 1em; }
+#mp-overlay .klxm-restricted-quota-msg.is-error { color: #b42318; }
+/* Geschützter Ordner: Schloss statt Ordnersymbol (Ordner ohne Unterordner; mit Unterordnern bleibt der Pfeil, das Schloss steht hinter dem Namen) */
+#mp-overlay .mp-cat:has(.mp-ext-badges--cat .fa-lock) .mp-cat-folder-icon::before { content: "\f023"; }
+#mp-overlay .mp-cat:has(.mp-ext-badges--cat .fa-lock) .mp-cat-folder-icon { color: #b45309; }
+#mp-overlay .mp-cat:has(.mp-cat-folder-icon) .mp-ext-badges--cat .mp-ext-badge:has(.fa-lock) { display: none; }

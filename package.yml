@@ -1,5 +1,5 @@
 package: klxm_restricted
-version: '2.6.0'
+version: '2.7.0'
 author: KLXM
 supportpage: https://github.com/KLXM/klxm_restricted
 name: KLXM Restricted (Zentrale Rechte- und Benutzerverwaltung)
@@ -33,6 +33,7 @@ page:
                 list: {title: Freigaben, icon: rex-icon fa-files-o, perm: 'klxm_restricted[share]'}
                 quick: {title: Schnell teilen, icon: rex-icon fa-link, perm: 'klxm_restricted[share]', hidden: true}
                 stats: {title: Statistik und Anfragen, icon: rex-icon fa-line-chart, perm: 'klxm_restricted[share]'}
+                quotas: {title: Download-Kontingente, icon: rex-icon fa-tachometer, perm: 'klxm_restricted[share]'}
         folders:
             title: Geschützte Ordner
             icon: rex-icon fa-folder

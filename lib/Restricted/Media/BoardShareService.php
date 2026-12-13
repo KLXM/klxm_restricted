@@ -301,10 +301,42 @@ class BoardShareService
         return null;
     }
 
-    /** @param array<string, mixed> $share */
+    /** Statistik-Angaben: aus */
+    public const SURVEY_OFF = 0;
+    /** Statistik-Angaben: freiwillig vor den Dateien, einmal je Sitzung */
+    public const SURVEY_BEFORE_FILES = 1;
+    /** Statistik-Angaben: Pflichtangaben im Anfrageformular, vor dem Versand des Links */
+    public const SURVEY_IN_REQUEST = 2;
+
+    /**
+     * Wirksamer Modus der Statistik-Angaben. Pflichtangaben im Anfrageformular gehen nur mit Anfrageformular –
+     * ist es aus, wird freiwillig vor den Dateien gefragt.
+     *
+     * @param array<string, mixed> $share
+     */
+    public static function surveyMode(array $share): int
+    {
+        if (self::surveyQuestions($share) === []) {
+            return self::SURVEY_OFF;
+        }
+        $mode = (int) ($share['survey_enabled'] ?? 0);
+        if ($mode === self::SURVEY_IN_REQUEST && (int) ($share['request_enabled'] ?? 1) !== 1) {
+            return self::SURVEY_BEFORE_FILES;
+        }
+
+        return in_array($mode, [self::SURVEY_BEFORE_FILES, self::SURVEY_IN_REQUEST], true) ? $mode : self::SURVEY_OFF;
+    }
+
+    /** Freiwilliger Fragebogen vor den Dateien? @param array<string, mixed> $share */
     public static function surveyEnabled(array $share): bool
     {
-        return (int) ($share['survey_enabled'] ?? 0) === 1 && self::surveyQuestions($share) !== [];
+        return self::surveyMode($share) === self::SURVEY_BEFORE_FILES;
+    }
+
+    /** Pflichtangaben im Anfrageformular? @param array<string, mixed> $share */
+    public static function surveyInRequest(array $share): bool
+    {
+        return self::surveyMode($share) === self::SURVEY_IN_REQUEST;
     }
 
     /**
@@ -329,7 +361,7 @@ class BoardShareService
     }
 
     /** Fragebogen je Freigabe speichern */
-    public static function saveSurvey(int $shareId, bool $enabled, string $intro, string $questions): void
+    public static function saveSurvey(int $shareId, int|bool $mode, string $intro, string $questions): void
     {
         if ($shareId <= 0) {
             return;
@@ -337,7 +369,8 @@ class BoardShareService
         $sql = rex_sql::factory();
         $sql->setTable(rex::getTable('klxm_restricted_file_share'));
         $sql->setWhere('id = :id', ['id' => $shareId]);
-        $sql->setValue('survey_enabled', $enabled ? 1 : 0);
+        $mode = (int) $mode;
+        $sql->setValue('survey_enabled', in_array($mode, [self::SURVEY_BEFORE_FILES, self::SURVEY_IN_REQUEST], true) ? $mode : self::SURVEY_OFF);
         $sql->setValue('survey_intro', trim($intro));
         $sql->setValue('survey_questions', trim($questions));
         $sql->update();
@@ -360,13 +393,111 @@ class BoardShareService
         return rex_session(self::surveySessionKey($share), 'int', 0) !== 0;
     }
 
-    /** ID der Angaben dieser Sitzung (für die Verknüpfung mit Downloads), null ohne Angaben */
-    private static function currentSurveyId(int $shareId): ?int
+    /**
+     * ID der Angaben dieser Sitzung (für die Verknüpfung mit Downloads), null ohne Angaben. Bei persönlichen Links
+     * aus dem Anfrageformular die Angaben der Anfrage – auch in einer neuen Sitzung (anderer Browser, Mail-App).
+     */
+    private static function currentSurveyId(int $shareId, ?int $requestId = null): ?int
     {
         rex_login::startSession();
         $id = rex_session('klxm_restricted_file_share_survey_' . $shareId, 'int', 0);
+        if ($id > 0) {
+            return $id;
+        }
+        if ($requestId !== null && $requestId > 0) {
+            $row = rex_sql::factory()->getArray(
+                'SELECT id FROM ' . rex::getTable('klxm_restricted_file_share_survey') . ' WHERE share_id = ? AND request_id = ? AND skipped = 0 ORDER BY id DESC LIMIT 1',
+                [$shareId, $requestId]
+            );
+            if ($row !== []) {
+                return (int) $row[0]['id'];
+            }
+        }
 
-        return $id > 0 ? $id : null;
+        return null;
+    }
+
+    /**
+     * Pflichtangaben aus dem Anfrageformular prüfen
+     *
+     * @param array<string, mixed> $share
+     * @return array{answers: array<string, string>, error: string}
+     */
+    private static function collectRequestSurveyAnswers(array $share): array
+    {
+        $posted = rex_request::post('klxm_survey', 'array', []);
+        $answers = [];
+        foreach (self::surveyQuestions($share) as $question) {
+            $value = trim((string) ($posted[$question['key']] ?? ''));
+            if ($value === '') {
+                return ['answers' => [], 'error' => 'Bitte Feld "' . $question['label'] . '" ausfüllen.'];
+            }
+            if ($question['options'] !== [] && !in_array($value, $question['options'], true)) {
+                return ['answers' => [], 'error' => 'Ungültige Auswahl im Feld "' . $question['label'] . '".'];
+            }
+            $answers[$question['label']] = mb_substr($value, 0, 500);
+        }
+
+        return ['answers' => $answers, 'error' => ''];
+    }
+
+    /** @param array<string, string> $answers */
+    private static function insertSurvey(int $shareId, ?int $requestId, array $answers): int
+    {
+        $sql = rex_sql::factory();
+        $sql->setTable(rex::getTable('klxm_restricted_file_share_survey'));
+        $sql->setValue('share_id', $shareId);
+        $sql->setValue('request_id', $requestId);
+        $sql->setValue('answers', $answers === [] ? null : (string) json_encode($answers, JSON_UNESCAPED_UNICODE));
+        $sql->setValue('skipped', $answers === [] ? 1 : 0);
+        $sql->setValue('country', self::detectCountry());
+        $sql->setValue('createdate', rex_sql::datetime(time()));
+        $sql->insert();
+
+        return (int) $sql->getLastId();
+    }
+
+    /**
+     * Statistik-Fragen als Pflichtfelder im Anfrageformular: bis 8 Antworten als Optionen untereinander, mehr als Liste
+     *
+     * @param array<string, mixed> $share
+     */
+    private static function renderRequestSurveyFields(array $share, bool $keepValues): string
+    {
+        $posted = $keepValues ? rex_request::post('klxm_survey', 'array', []) : [];
+        $html = '';
+        $intro = trim((string) ($share['survey_intro'] ?? ''));
+        if ($intro !== '') {
+            $html .= '<p class="uk-margin-medium-top">' . nl2br(htmlspecialchars($intro)) . '</p>';
+        }
+        foreach (self::surveyQuestions($share) as $question) {
+            $id = 'klxm-survey-' . $question['key'];
+            $name = 'klxm_survey[' . $question['key'] . ']';
+            $current = trim((string) ($posted[$question['key']] ?? ''));
+            if ($question['options'] === []) {
+                $html .= '<div class="uk-margin"><label class="uk-form-label" for="' . $id . '">' . htmlspecialchars($question['label']) . ' *</label>'
+                    . '<div class="uk-form-controls"><input class="uk-input" id="' . $id . '" type="text" name="' . $name . '" maxlength="500" required value="' . htmlspecialchars($current) . '"></div></div>';
+                continue;
+            }
+            if (count($question['options']) <= 8) {
+                $html .= '<fieldset class="uk-fieldset uk-margin klxm-survey-fieldset"><legend class="uk-form-label">' . htmlspecialchars($question['label']) . ' *</legend><div class="klxm-radio-stack">';
+                foreach ($question['options'] as $i => $option) {
+                    $optionId = $id . '-' . $i;
+                    $html .= '<label for="' . $optionId . '"><input class="uk-radio" type="radio" id="' . $optionId . '" name="' . $name . '" value="' . htmlspecialchars($option) . '"'
+                        . ($i === 0 ? ' required' : '') . ($current === $option ? ' checked' : '') . '> ' . htmlspecialchars($option) . '</label>';
+                }
+                $html .= '</div></fieldset>';
+                continue;
+            }
+            $html .= '<div class="uk-margin"><label class="uk-form-label" for="' . $id . '">' . htmlspecialchars($question['label']) . ' *</label><div class="uk-form-controls">'
+                . '<select class="uk-select" id="' . $id . '" name="' . $name . '" required><option value="">Bitte wählen</option>';
+            foreach ($question['options'] as $option) {
+                $html .= '<option value="' . htmlspecialchars($option) . '"' . ($current === $option ? ' selected' : '') . '>' . htmlspecialchars($option) . '</option>';
+            }
+            $html .= '</select></div></div>';
+        }
+
+        return $html;
     }
 
     /** @param array<string, mixed> $share */
@@ -387,17 +518,9 @@ class BoardShareService
                 $answers[$question['label']] = mb_substr($value, 0, 500);
             }
         }
-        $sql = rex_sql::factory();
-        $sql->setTable(rex::getTable('klxm_restricted_file_share_survey'));
-        $sql->setValue('share_id', (int) $share['id']);
-        $sql->setValue('request_id', $requestId);
-        $sql->setValue('answers', $answers === [] ? null : (string) json_encode($answers, JSON_UNESCAPED_UNICODE));
-        $sql->setValue('skipped', $answers === [] ? 1 : 0);
-        $sql->setValue('country', self::detectCountry());
-        $sql->setValue('createdate', rex_sql::datetime(time()));
-        $sql->insert();
+        $surveyId = self::insertSurvey((int) $share['id'], $requestId, $answers);
         // Sitzung merkt sich die Angaben (> 0) bzw. „übersprungen“ (-1), damit nicht erneut gefragt wird
-        rex_set_session(self::surveySessionKey($share), $answers === [] ? -1 : (int) $sql->getLastId());
+        rex_set_session(self::surveySessionKey($share), $answers === [] ? -1 : $surveyId);
     }
 
     /** @param array<string, mixed> $share */
@@ -872,8 +995,12 @@ class BoardShareService
             }
         }
 
-        // Freiwillige Statistik-Angaben (je Freigabe optional), einmal je Sitzung – „Überspringen“ ist immer möglich
-        if (self::surveyEnabled($shareFromToken) && !self::surveyDone($shareFromToken)) {
+        // Freiwillige Statistik-Angaben (je Freigabe optional), einmal je Sitzung – „Überspringen“ ist immer möglich.
+        // Pflichtangaben im Anfrageformular: Wer den Link direkt von der Redaktion bekommt (ohne Anfrage), wird
+        // stattdessen freiwillig vor den Dateien gefragt – so fehlen diese Downloads nicht in der Statistik.
+        $askSurvey = self::surveyEnabled($shareFromToken)
+            || (self::surveyInRequest($shareFromToken) && ($access['request_id'] ?? null) === null);
+        if ($askSurvey && !self::surveyDone($shareFromToken)) {
             if (rex_request::post('klxm_board_share_survey', 'string', '') !== '') {
                 self::saveSurveyResponse($shareFromToken, $access['request_id'] ?? null);
             } else {
@@ -1334,8 +1461,7 @@ class BoardShareService
         if (!in_array($limitReachedDisplay, ['hide', 'disabled'], true)) {
             $limitReachedDisplay = 'disabled';
         }
-        $perFileLimits = self::decodeFileDownloadLimits($share);
-        $perFileCounts = self::getPerFileDownloadCountMap((int) ($share['id'] ?? 0));
+        [$perFileLimits, $perFileCounts] = self::effectiveFileLimits($share);
 
         if ($limitReachedDisplay === 'hide') {
             $filteredGroups = [];
@@ -1475,6 +1601,12 @@ class BoardShareService
             . '[id^="klxm-file-details-"] .uk-modal-dialog{width:min(1120px,calc(100vw - 40px));max-width:1120px;overflow-x:hidden}'
             . '[id^="klxm-file-details-"] .uk-modal-title{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;text-overflow:ellipsis;line-height:1.2;white-space:normal!important;max-width:100%;padding-right:56px;overflow-wrap:anywhere;word-break:break-word}'
             . '[id^="klxm-file-details-"] .klxm-file-details-value{min-width:0;overflow-wrap:anywhere;word-break:break-word}'
+            // Spalten nach Breite des Inhaltsbereichs (nicht des Fensters) ausblenden – sonst bleibt neben einer Seitenleiste
+            // für Titel / Datei keine Breite übrig (feste Spaltenbreiten, table-layout:fixed)
+            . '.klxm-list-table-wrap{container-type:inline-size}'
+            . '@container (max-width:1000px){.klxm-file-table .klxm-col-updated,.klxm-file-table td.klxm-col-updated{display:none}}'
+            . '@container (max-width:840px){.klxm-file-table .klxm-col-type,.klxm-file-table .klxm-col-size,.klxm-file-table td.klxm-col-type,.klxm-file-table td.klxm-col-size{display:none}}'
+            . '@container (max-width:520px){.klxm-file-table thead{display:none}.klxm-file-table,.klxm-file-table tbody,.klxm-file-table tr,.klxm-file-table td{display:block;width:100%}.klxm-file-table tr{border-bottom:1px solid #d9e2ec;padding:10px 0}.klxm-file-table td{border:0!important;padding:4px 0}}'
             . '@media (max-width:1040px){.klxm-file-table .klxm-col-updated{display:none}.klxm-file-table td.klxm-col-updated{display:none}}'
             . '@media (max-width:860px){.klxm-file-table .klxm-col-type,.klxm-file-table .klxm-col-size{display:none}.klxm-file-table td.klxm-col-type,.klxm-file-table td.klxm-col-size{display:none}}'
             . '@media (max-width:920px){.klxm-toolbar-status{flex:1 1 100%;min-width:0}.klxm-search-wrap{flex:1 1 100%;min-width:0}.klxm-toolbar-controls{flex:1 1 100%;margin-left:0}.klxm-toolbar-quick{width:100%}}'
@@ -2000,6 +2132,16 @@ class BoardShareService
             $payloadLabels[$field['label'] !== '' ? $field['label'] : $fieldKey] = $type === 'checkbox' ? ($value === '1' ? 'ja' : 'nein') : $value;
         }
 
+        // Statistik-Angaben als Pflichtfelder: eigener Datensatz ohne E-Mail, bleibt bei der Anonymisierung erhalten
+        $surveyAnswers = [];
+        if (self::surveyInRequest($share)) {
+            $survey = self::collectRequestSurveyAnswers($share);
+            if ($survey['error'] !== '') {
+                return ['success' => '', 'error' => $survey['error']];
+            }
+            $surveyAnswers = $survey['answers'];
+        }
+
         $validDays = (int) ($share['request_valid_days'] ?? 3);
         if ($validDays <= 0) {
             $validDays = 3;
@@ -2031,6 +2173,10 @@ class BoardShareService
         $sql->setValue('updatedate', rex_sql::datetime(time()));
         $sql->insert();
         $requestId = (int) $sql->getLastId();
+        if ($surveyAnswers !== []) {
+            self::insertSurvey((int) $share['id'], $requestId, $surveyAnswers);
+            $payloadLabels = array_merge($payloadLabels, $surveyAnswers);
+        }
 
         $articleUrl = (int) ($share['article_id'] ?? 0) > 0
             ? rtrim((string) rex::getServer(), '/') . rex_getUrl((int) $share['article_id'])
@@ -2254,6 +2400,11 @@ class BoardShareService
             . '.klxm-rating label:hover,.klxm-rating label:hover ~ label{color:#f5bf2d}'
             . '.klxm-rating input[type="radio"]:checked ~ label{color:#f5bf2d}'
             . '.klxm-rating input[type="radio"]:focus-visible + label{outline:2px solid rgba(30,135,240,.55);outline-offset:2px;border-radius:3px}'
+            . '.klxm-radio-stack{display:flex;flex-direction:column;gap:8px}'
+            . '.klxm-radio-stack label{display:flex;align-items:flex-start;gap:10px;line-height:1.35;cursor:pointer}'
+            . '.klxm-radio-stack .uk-radio{margin-top:.15em;flex:0 0 auto}'
+            . '.klxm-survey-fieldset{border:0;padding:0}'
+            . '.klxm-survey-fieldset legend{margin-bottom:8px}'
             . '@media (max-width:639px){.klxm-radio-group{gap:10px 12px}.klxm-radio-option{padding:7px 10px;font-size:.95rem}}'
             . '</style>';
         $html .= '<section class="uk-section uk-section-small"><div class="uk-container"><div class="uk-card uk-card-default uk-card-body">';
@@ -2283,7 +2434,7 @@ class BoardShareService
 
         $html .= '<div class="uk-margin">';
         $html .= '<label class="uk-form-label" for="request_email">E-Mail-Adresse *</label>';
-        $html .= '<div class="uk-form-controls"><input class="uk-input" id="request_email" type="email" name="request_email" required></div>';
+        $html .= '<div class="uk-form-controls"><input class="uk-input" id="request_email" type="email" name="request_email" autocomplete="email" required value="' . ($error !== '' ? htmlspecialchars(rex_request::post('request_email', 'string', '')) : '') . '"></div>';
         $html .= '</div>';
 
         foreach ($fields as $field) {
@@ -2336,6 +2487,10 @@ class BoardShareService
             }
 
             $html .= '</div></div>';
+        }
+
+        if (self::surveyInRequest($share)) {
+            $html .= self::renderRequestSurveyFields($share, $error !== '');
         }
 
         $html .= '<button type="submit" class="uk-button uk-button-primary">Freigabe anfragen</button>';
@@ -2726,7 +2881,7 @@ class BoardShareService
         // ein Vorgang = eine Kennung (ZIP mit vielen Dateien zählt als ein Download), Land und Angaben der Sitzung
         $eventKey = bin2hex(random_bytes(8));
         $country = self::detectCountry();
-        $surveyId = self::currentSurveyId($shareId);
+        $surveyId = self::currentSurveyId($shareId, $requestId);
         $sql = rex_sql::factory();
         foreach ($filenames as $filename) {
             if (!is_string($filename) || $filename === '') {
@@ -2928,12 +3083,11 @@ class BoardShareService
     private static function collectDownloadableFilenames(array $share): array
     {
         $allowed = self::collectAllowedFilenames($share);
-        $limits = self::decodeFileDownloadLimits($share);
+        [$limits, $counts] = self::effectiveFileLimits($share);
         if ($limits === []) {
             return $allowed;
         }
 
-        $counts = self::getPerFileDownloadCountMap((int) ($share['id'] ?? 0));
         $result = [];
         foreach ($allowed as $filename) {
             $max = (int) ($limits[$filename] ?? 0);
@@ -2944,6 +3098,31 @@ class BoardShareService
         }
 
         return $result;
+    }
+
+    /**
+     * Kontingente der Freigabe und der Dateien (mediaplace, gilt für alle Freigaben) zusammen: je Datei das, was
+     * zuerst erschöpft ist. Zählerstand der Freigabe bzw. aller Freigaben.
+     *
+     * @param array<string, mixed> $share
+     * @return array{0: array<string, int>, 1: array<string, int>}
+     */
+    private static function effectiveFileLimits(array $share): array
+    {
+        $limits = self::decodeFileDownloadLimits($share);
+        $counts = $limits === [] ? [] : self::getPerFileDownloadCountMap((int) ($share['id'] ?? 0));
+        $global = FileQuota::all() === [] ? [] : FileQuota::counts(self::collectAllowedFilenames($share));
+        foreach ($global as $filename => $count) {
+            $max = FileQuota::max($filename);
+            $shareMax = (int) ($limits[$filename] ?? 0);
+            if ($shareMax > 0 && $shareMax - (int) ($counts[$filename] ?? 0) <= $max - $count) {
+                continue;
+            }
+            $limits[$filename] = $max;
+            $counts[$filename] = $count;
+        }
+
+        return [$limits, $counts];
     }
 
     /**
