@@ -692,6 +692,18 @@ class BoardShareService
         $sql->update();
     }
 
+    /** Freigabe online (auf der Website sichtbar, Links und Downloads gültig) oder offline schalten */
+    public static function setStatus(int $shareId, bool $online): void
+    {
+        if ($shareId <= 0) {
+            return;
+        }
+        rex_sql::factory()->setQuery(
+            'UPDATE ' . rex::getTable('klxm_restricted_file_share') . ' SET status = ?, updatedate = ? WHERE id = ?',
+            [$online ? 1 : 0, rex_sql::datetime(time()), $shareId]
+        );
+    }
+
     public static function deleteShare(int $shareId): void
     {
         $sql = rex_sql::factory();
@@ -913,22 +925,30 @@ class BoardShareService
         if ($share === null) {
             $share = self::findLatestShareForArticle($articleId);
         }
+        // Angemeldete Redakteure sehen eine Offline-Freigabe als Vorschau, Besucher gar nichts
+        if ($share === null && self::isRedaxoUserLoggedIn()) {
+            $share = self::findLatestShareForArticle($articleId, false);
+        }
+        $offlinePreview = '';
         if ($share === null || (int) ($share['status'] ?? 0) !== 1) {
-            if (self::isRedaxoUserLoggedIn()) {
-                return '<div class="uk-alert-warning" uk-alert>Keine aktive Dateifreigabe für diese Seite gefunden.</div>';
+            if (!self::isRedaxoUserLoggedIn()) {
+                return '';
             }
-            return '';
+            if ($share === null) {
+                return '<div class="uk-alert-warning" uk-alert>Keine Dateifreigabe für diese Seite gefunden.</div>';
+            }
+            $offlinePreview = '<div class="uk-alert-warning" uk-alert><strong>Vorschau – diese Freigabe ist offline.</strong> Besucher sehen hier noch nichts (kein Formular, keine Dateien), Links aus E-Mails funktionieren nicht. Online schalten unter <em>KLXM Restricted → Dateien teilen → Freigaben</em>.</div>';
         }
         self::$renderedShare = $share;
 
         if (self::isRedaxoUserLoggedIn()) {
             $filesByGroup = self::getDisplayGroups($share);
             if ($filesByGroup === []) {
-                return '<div class="uk-alert-primary" uk-alert>Aktuell sind keine Dateien verfügbar.</div>';
+                return $offlinePreview . '<div class="uk-alert-primary" uk-alert>Aktuell sind keine Dateien verfügbar.</div>';
             }
 
             $token = trim((string) ($share['token_plain'] ?? ''));
-            return $automaticShareWarning
+            return $offlinePreview . $automaticShareWarning
                 . self::consumeShareUiMessageHtml((int) ($share['id'] ?? 0))
                 . self::renderShareList($share, $token, $filesByGroup);
         }
@@ -3419,10 +3439,10 @@ class BoardShareService
     /**
      * @return array<string, mixed>|null
      */
-    private static function findLatestShareForArticle(int $articleId): ?array
+    private static function findLatestShareForArticle(int $articleId, bool $onlineOnly = true): ?array
     {
         $rows = rex_sql::factory()->getArray(
-            'SELECT * FROM ' . rex::getTable('klxm_restricted_file_share') . ' WHERE (share_mode = ? OR share_mode IS NULL OR share_mode = \'\') AND article_id = ? AND status = 1 ORDER BY id DESC LIMIT 1',
+            'SELECT * FROM ' . rex::getTable('klxm_restricted_file_share') . ' WHERE (share_mode = ? OR share_mode IS NULL OR share_mode = \'\') AND article_id = ?' . ($onlineOnly ? ' AND status = 1' : '') . ' ORDER BY id DESC LIMIT 1',
             ['article', $articleId]
         );
 

@@ -124,6 +124,12 @@ Zeile, Antwortmöglichkeiten mit `|` getrennt, z. B. `Organisation | Presse | Be
 Die Angaben werden ohne E-Mail-Adresse gespeichert und bleiben nach der Anonymisierung erhalten. Die Auswertung steht
 unter **Dateien teilen → Statistik und Anfragen**, als CSV und als PDF-Bericht (mit pdfout).
 
+### Online und offline
+
+Neue Freigaben starten **offline**: Besucher sehen auf der Seite nichts, Links funktionieren noch nicht. Angemeldet seht
+ihr auf der Seite eine Vorschau mit Hinweis. Passt alles, in **Dateien teilen → Freigaben** auf **Online schalten**
+klicken (oder im Formular, Schritt 3). Mit **Offline nehmen** pausiert ihr eine Freigabe, ohne sie zu löschen.
+
 ### Download-Kontingent je Datei
 
 Soll eine Datei insgesamt nur begrenzt oft geladen werden, legt ihr das **an der Datei** fest: in mediaplace Datei

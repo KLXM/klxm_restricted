@@ -96,7 +96,8 @@ Freigabe. Für Anfrageformular, Statistik-Angaben, AGB-Bestätigung oder eigene 
    legt *KLXM Restricted → Einstellungen → Setup → Module synchronisieren* an.
 2. **Freigabe anlegen:** *KLXM Restricted → Dateien teilen → Freigaben → Neue Freigabe* (oder in der Übersicht **Freigabe erstellen**). Das Formular führt in sieben Schritten durch
    Quelle, Dateien, Ausgabeseite, Zugriff, Rechtliches, Anfrageformular und Statistik-Angaben. Oder direkt aus mediaplace – siehe unten.
-3. **Link weitergeben:** Nach dem Speichern erscheint der Freigabelink. In der Liste der Freigaben kopiert ihr ihn mit
+3. **Online schalten:** Neue Freigaben starten offline – angemeldet seht ihr auf der Seite eine Vorschau. Passt alles, in der Liste **Online schalten**.
+4. **Link weitergeben:** Nach dem Speichern erscheint der Freigabelink. In der Liste der Freigaben kopiert ihr ihn mit
    **Link kopieren** jederzeit wieder.
 
 ![Neue Freigabe: nummerierte Schritte, Dateien aus mediaplace schon eingetragen](https://raw.githubusercontent.com/KLXM/klxm_restricted/assets/backend-formular.png)
@@ -134,6 +135,7 @@ Beides erscheint nur für Benutzer mit dem Recht `klxm_restricted[share]`.
 
 | Einstellung | Wirkung |
 |---|---|
+| **Online / offline** | Offline sehen Besucher auf der Seite nichts (kein Formular, keine Dateien), Links und Downloads sind gesperrt; angemeldete Redakteure sehen eine Vorschau mit Hinweis. **Neue Freigaben starten offline.** Umschalten im Formular (Schritt 3) oder in der Liste mit *Online schalten* / *Offline nehmen* |
 | **Ausgabeseite** | Seite mit dem Modul, auf der die Dateien erscheinen (Pflicht) |
 | **Titel, Beschreibung** | Kopf der Freigabe auf der Website |
 | **Quelle** | *Komplette Kategorie* (neue Dateien dort sind automatisch dabei), *Manuelle Gruppierung* (Dateien einer Kategorie mit Rubriken) oder *Kategorisierter Share* (mehrere Rubriken, je Rubrik Dateien beliebiger Kategorien oder eine Kategorie) |
