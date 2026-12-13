@@ -109,8 +109,11 @@ Nach dem Speichern erscheint der Link mit **Link kopieren** und **Öffnen**, dar
 Wer den Link öffnet, sieht die Dateien nach Rubriken, mit Vorschau, Filter, Sortierung, Listen- oder Kachelansicht und
 lädt einzeln, ausgewählt oder alles als ZIP. Angemeldete Redakteure sehen die Freigabe auf der Seite immer – zum Prüfen.
 
-Bei einer kompletten Medienkategorie gilt die Reihenfolge der Titel (natürlich sortiert, „2 …“ vor „10 …“), ohne
-Titel der Dateiname. Nummerierte Titel im Medienpool legen so die Reihenfolge fest.
+Bei einer kompletten Medienkategorie wählt ihr in Schritt 2 die **Reihenfolge auf der Seite**: nach Titel (Standard,
+natürlich sortiert, „2 …“ vor „10 …“, ohne Titel nach Dateiname), nach Dateiname oder **selbst festlegen** per Ziehen
+oder Pfeiltasten (neue Dateien kommen ans Ende, beim Umbenennen in mediaplace bleibt der Platz erhalten). Gespeichert in
+`file_sort` und `file_order` der Freigabe. Auf das ZIP wirkt sich die Reihenfolge nicht aus – dort sortiert das
+Programm der Empfänger.
 
 > **Frontend:** Die Ausgabe nutzt UIkit 3 (Karten, Modals, Symbole). Auf Websites ohne UIkit muss UIkit eingebunden
 > sein, sonst fehlt die Gestaltung.

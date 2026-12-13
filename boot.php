@@ -111,6 +111,7 @@ if (\KLXM\Restricted\Media\DirectAccessGuard::isEnabled()) {
 // Download-Kontingent je Datei: beim Umbenennen (mediaplace) mitnehmen, beim Löschen entfernen
 rex_extension::register('MEDIAPLACE_MEDIA_RENAMED', static function (rex_extension_point $ep) {
     \KLXM\Restricted\Media\FileQuota::rename((string) $ep->getParam('old_filename'), (string) $ep->getParam('new_filename'));
+    \KLXM\Restricted\Media\BoardShareService::renameInFileOrders((string) $ep->getParam('old_filename'), (string) $ep->getParam('new_filename'));
     return $ep->getSubject();
 });
 rex_extension::register('MEDIA_DELETED', static function (rex_extension_point $ep) {
