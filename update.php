@@ -11,6 +11,8 @@ rex_sql_table::get(rex::getTable('klxm_restricted_file_share'))
     ->ensureColumn(new rex_sql_column('survey_enabled', 'tinyint(1)', false, '0'))
     ->ensureColumn(new rex_sql_column('survey_intro', 'text', true))
     ->ensureColumn(new rex_sql_column('survey_questions', 'text', true))
+    ->ensureColumn(new rex_sql_column('file_sort', 'varchar(16)', false, 'title'))
+    ->ensureColumn(new rex_sql_column('file_order', 'longtext', true))
     ->alter();
 
 rex_sql_table::get(rex::getTable('klxm_restricted_file_share_download'))

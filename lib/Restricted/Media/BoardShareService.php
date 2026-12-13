@@ -360,6 +360,114 @@ class BoardShareService
         return array_slice($questions, 0, 20);
     }
 
+    public const FILE_SORT_TITLE = 'title';
+    public const FILE_SORT_FILENAME = 'filename';
+    public const FILE_SORT_MANUAL = 'manual';
+
+    /**
+     * Reihenfolge der Dateien bei „Ganze Kategorie“: nach Titel, nach Dateiname oder selbst festgelegt
+     *
+     * @param array<string, mixed> $share
+     */
+    public static function fileSort(array $share): string
+    {
+        $sort = (string) ($share['file_sort'] ?? self::FILE_SORT_TITLE);
+
+        return in_array($sort, [self::FILE_SORT_FILENAME, self::FILE_SORT_MANUAL], true) ? $sort : self::FILE_SORT_TITLE;
+    }
+
+    /**
+     * Selbst festgelegte Reihenfolge (Dateinamen)
+     *
+     * @param array<string, mixed> $share
+     * @return list<string>
+     */
+    public static function fileOrder(array $share): array
+    {
+        $order = json_decode((string) ($share['file_order'] ?? ''), true);
+
+        return is_array($order) ? array_values(array_filter($order, static fn ($f): bool => is_string($f) && $f !== '')) : [];
+    }
+
+    /**
+     * Dateien sortieren: Titel (natürlich, ohne Titel nach Dateiname), Dateiname (natürlich) oder selbst festgelegt –
+     * dann zuerst die Dateien der Liste, danach neue Dateien nach Titel
+     *
+     * @template T of array{filename:string,title:string}
+     * @param list<T> $files
+     * @param list<string> $order
+     * @return list<T>
+     */
+    public static function sortShareFiles(array $files, string $sort, array $order = []): array
+    {
+        $byTitle = static function (array $a, array $b): int {
+            $aKey = trim($a['title']) !== '' ? trim($a['title']) : $a['filename'];
+            $bKey = trim($b['title']) !== '' ? trim($b['title']) : $b['filename'];
+
+            return strnatcasecmp($aKey, $bKey) ?: strnatcasecmp($a['filename'], $b['filename']);
+        };
+        if ($sort === self::FILE_SORT_FILENAME) {
+            usort($files, static fn (array $a, array $b): int => strnatcasecmp($a['filename'], $b['filename']));
+
+            return $files;
+        }
+        usort($files, $byTitle);
+        if ($sort !== self::FILE_SORT_MANUAL || $order === []) {
+            return $files;
+        }
+        $position = array_flip($order);
+        $listed = array_values(array_filter($files, static fn (array $f): bool => isset($position[$f['filename']])));
+        $new = array_values(array_filter($files, static fn (array $f): bool => !isset($position[$f['filename']])));
+        usort($listed, static fn (array $a, array $b): int => $position[$a['filename']] <=> $position[$b['filename']]);
+
+        return array_merge($listed, $new);
+    }
+
+    /**
+     * Sortierung je Freigabe speichern
+     *
+     * @param list<string> $order
+     */
+    public static function saveFileOrder(int $shareId, string $sort, array $order): void
+    {
+        if ($shareId <= 0) {
+            return;
+        }
+        $sort = self::fileSort(['file_sort' => $sort]);
+        $order = array_values(array_unique(array_filter($order, static fn ($f): bool => is_string($f) && $f !== '' && basename($f) === $f)));
+        $sql = rex_sql::factory();
+        $sql->setTable(rex::getTable('klxm_restricted_file_share'));
+        $sql->setWhere('id = :id', ['id' => $shareId]);
+        $sql->setValue('file_sort', $sort);
+        $sql->setValue('file_order', $order === [] ? null : json_encode($order, JSON_UNESCAPED_UNICODE));
+        $sql->update();
+    }
+
+    /** Beim Umbenennen (mediaplace) die Datei in allen festgelegten Reihenfolgen mitnehmen */
+    public static function renameInFileOrders(string $oldFilename, string $newFilename): void
+    {
+        if ($oldFilename === '' || $newFilename === '' || $oldFilename === $newFilename) {
+            return;
+        }
+        $rows = rex_sql::factory()->getArray(
+            'SELECT id, file_order FROM ' . rex::getTable('klxm_restricted_file_share') . ' WHERE file_order LIKE ?',
+            ['%' . json_encode($oldFilename, JSON_UNESCAPED_UNICODE) . '%']
+        );
+        foreach ($rows as $row) {
+            $order = self::fileOrder($row);
+            $index = array_search($oldFilename, $order, true);
+            if ($index === false) {
+                continue;
+            }
+            $order[$index] = $newFilename;
+            $sql = rex_sql::factory();
+            $sql->setTable(rex::getTable('klxm_restricted_file_share'));
+            $sql->setWhere('id = :id', ['id' => (int) $row['id']]);
+            $sql->setValue('file_order', json_encode(array_values($order), JSON_UNESCAPED_UNICODE));
+            $sql->update();
+        }
+    }
+
     /** Fragebogen je Freigabe speichern */
     public static function saveSurvey(int $shareId, int|bool $mode, string $intro, string $questions): void
     {
@@ -747,14 +855,8 @@ class BoardShareService
             ];
         }
 
-        // Reihenfolge über den Titel aus dem Medienpool steuerbar („1 …“, „2 …“, „10 …“ – natürliche Sortierung),
-        // ohne Titel zählt der Dateiname
-        usort($result, static function (array $a, array $b): int {
-            $aKey = trim($a['title']) !== '' ? trim($a['title']) : $a['filename'];
-            $bKey = trim($b['title']) !== '' ? trim($b['title']) : $b['filename'];
-
-            return strnatcasecmp($aKey, $bKey) ?: strnatcasecmp($a['filename'], $b['filename']);
-        });
+        // Standard: nach Titel (natürlich), je Freigabe auch nach Dateiname oder selbst festgelegt (sortShareFiles)
+        $result = self::sortShareFiles($result, self::FILE_SORT_TITLE);
 
         return $result;
     }
@@ -1112,7 +1214,7 @@ class BoardShareService
         }
 
         $mediaCategoryId = (int) ($share['media_category_id'] ?? 0);
-        $files = self::getMediaForCategory($mediaCategoryId);
+        $files = self::sortShareFiles(self::getMediaForCategory($mediaCategoryId), self::fileSort($share), self::fileOrder($share));
         if ($files === []) {
             return [];
         }

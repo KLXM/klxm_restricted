@@ -4,6 +4,11 @@ Alle nennenswerten Änderungen an diesem Addon werden in dieser Datei dokumentie
 
 ## [Unreleased]
 
+## [2.8.0] - 2026-12-13
+
+### Neu
+- **Reihenfolge der Dateien je Freigabe** (Ganze Kategorie, Schritt 2): *Nach Titel* (Standard, natürlich sortiert), *Nach Dateiname* oder *Selbst festlegen* – Dateien per Drag & Drop oder mit Pfeiltasten ordnen (auch per Tastatur, mit Ansage für Screenreader). Neue Dateien im Ordner erscheinen am Ende, beim Umbenennen in mediaplace bleibt der Platz erhalten. Neue Spalten `file_sort` und `file_order`. Hinweis im Formular: Auf das ZIP wirkt sich die Reihenfolge nicht aus, dort sortiert das Programm der Empfänger.
+
 ## [2.7.2] - 2026-12-13
 
 ### Neu

@@ -381,6 +381,120 @@
         });
     }
 
+    // Reihenfolge der Dateien selbst festlegen: ziehen oder Pfeile, Ergebnis im versteckten Feld file_order
+    function updateFileOrder(message) {
+        var list = document.querySelector('#klxm-file-order .klxm-order-list');
+        var field = document.getElementById('klxm-file-order-value');
+        if (!list || !field) {
+            return;
+        }
+        var items = list.querySelectorAll('.klxm-order-item');
+        var files = [];
+        items.forEach(function (item, i) {
+            files.push(item.getAttribute('data-file'));
+            var no = item.querySelector('.klxm-order-no');
+            if (no) { no.textContent = String(i + 1); }
+            var up = item.querySelector('.klxm-order-up');
+            var down = item.querySelector('.klxm-order-down');
+            if (up) { up.disabled = i === 0; }
+            if (down) { down.disabled = i === items.length - 1; }
+        });
+        field.value = JSON.stringify(files);
+        var status = document.getElementById('klxm-order-status');
+        if (status && message) {
+            status.textContent = message;
+        }
+    }
+
+    function bindFileOrder() {
+        updateFileOrder('');
+        if (window.__klxmFileOrderBound) {
+            return;
+        }
+        window.__klxmFileOrderBound = true;
+        var dragged = null;
+
+        document.addEventListener('change', function (event) {
+            var radio = event.target.closest('input[name="file_sort"]');
+            if (!radio) {
+                return;
+            }
+            var box = document.getElementById('klxm-file-order');
+            if (box) {
+                box.hidden = radio.value !== 'manual';
+            }
+        });
+
+        document.addEventListener('click', function (event) {
+            var button = event.target.closest('.klxm-order-up, .klxm-order-down');
+            if (!button) {
+                return;
+            }
+            var item = button.closest('.klxm-order-item');
+            var list = item ? item.parentNode : null;
+            if (!item || !list) {
+                return;
+            }
+            if (button.classList.contains('klxm-order-up') && item.previousElementSibling) {
+                list.insertBefore(item, item.previousElementSibling);
+            } else if (button.classList.contains('klxm-order-down') && item.nextElementSibling) {
+                list.insertBefore(item.nextElementSibling, item);
+            }
+            var pos = Array.prototype.indexOf.call(list.children, item) + 1;
+            updateFileOrder('Position ' + pos + ' von ' + list.children.length);
+            if (!button.disabled) {
+                button.focus();
+            } else {
+                var other = item.querySelector(button.classList.contains('klxm-order-up') ? '.klxm-order-down' : '.klxm-order-up');
+                if (other) { other.focus(); }
+            }
+        });
+
+        document.addEventListener('dragstart', function (event) {
+            var item = event.target.closest && event.target.closest('.klxm-order-item');
+            if (!item) {
+                return;
+            }
+            dragged = item;
+            item.classList.add('is-dragging');
+            if (event.dataTransfer) {
+                event.dataTransfer.effectAllowed = 'move';
+                event.dataTransfer.setData('text/plain', item.getAttribute('data-file') || '');
+            }
+        });
+
+        document.addEventListener('dragover', function (event) {
+            if (!dragged) {
+                return;
+            }
+            var over = event.target.closest && event.target.closest('.klxm-order-item');
+            if (!over || over === dragged || over.parentNode !== dragged.parentNode) {
+                return;
+            }
+            event.preventDefault();
+            var rect = over.getBoundingClientRect();
+            var after = event.clientY > rect.top + rect.height / 2;
+            over.parentNode.insertBefore(dragged, after ? over.nextSibling : over);
+        });
+
+        document.addEventListener('drop', function (event) {
+            if (dragged) {
+                event.preventDefault();
+            }
+        });
+
+        document.addEventListener('dragend', function () {
+            if (!dragged) {
+                return;
+            }
+            dragged.classList.remove('is-dragging');
+            var list = dragged.parentNode;
+            var pos = Array.prototype.indexOf.call(list.children, dragged) + 1;
+            dragged = null;
+            updateFileOrder('Position ' + pos + ' von ' + list.children.length);
+        });
+    }
+
     function bindStatsDetailLinks() {
         if (window.__klxmStatsDetailLinksBound) {
             return;
@@ -434,6 +548,7 @@
         bindCategorizedRepeater();
         bindStatsDetailLinks();
         bindSurveyBuilder();
+        bindFileOrder();
         initSelectpickers(document);
     }
 

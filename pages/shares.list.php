@@ -194,6 +194,8 @@ $defaultFormData = [
     'online' => false,
     'survey_intro' => '',
     'survey_questions' => '',
+    'file_sort' => BoardShareService::FILE_SORT_TITLE,
+    'file_order' => [],
 ];
 
 // Aus mediaplace (Mehrfachauswahl oder Detailansicht): files=a.pdf,b.jpg → neue Freigabe mit diesen Dateien.
@@ -258,6 +260,8 @@ if (is_array($editShare)) {
     $defaultFormData['survey_enabled'] = (int) ($editShare['survey_enabled'] ?? 0);
     $defaultFormData['survey_intro'] = (string) ($editShare['survey_intro'] ?? '');
     $defaultFormData['survey_questions'] = (string) ($editShare['survey_questions'] ?? '');
+    $defaultFormData['file_sort'] = BoardShareService::fileSort($editShare);
+    $defaultFormData['file_order'] = BoardShareService::fileOrder($editShare);
 
     $groupedFiles = $decodeGroupedFiles((string) ($editShare['grouped_files'] ?? ''));
     if ($sourceMode === 'manual') {
@@ -357,6 +361,9 @@ if (rex_request('create_file_share', 'int', 0) === 1) {
         $surveyEnabled = rex_request('survey_enabled', 'int', 0);
         $surveyIntro = rex_request('survey_intro', 'string', '');
         $surveyQuestions = rex_request('survey_questions', 'string', '');
+        $fileSort = rex_request('file_sort', 'string', BoardShareService::FILE_SORT_TITLE);
+        $fileOrder = json_decode(rex_request('file_order', 'string', '[]'), true);
+        $fileOrder = is_array($fileOrder) ? $fileOrder : [];
         // Fragen-Baukasten: je Frage Text, Art und Antworten (eine je Zeile) – gespeichert wie bisher als „Frage | A | B“
         $surveyBuilder = rex_request('survey_q', 'array', []);
         if (rex_request('survey_builder', 'int', 0) === 1) {
@@ -630,6 +637,7 @@ if (rex_request('create_file_share', 'int', 0) === 1) {
                     $defaultFormData['file_download_limit_rows'] = [];
                     BoardShareService::saveLegal($editShareIdPost, $legal);
                     BoardShareService::saveSurvey($editShareIdPost, $surveyEnabled, $surveyIntro, $surveyQuestions);
+                    BoardShareService::saveFileOrder($editShareIdPost, $fileSort, $fileOrder);
                     BoardShareService::setStatus($editShareIdPost, $shareOnline);
                     $defaultFormData['allow_zip'] = true;
                     $defaultFormData['request_enabled'] = true;
@@ -665,6 +673,7 @@ if (rex_request('create_file_share', 'int', 0) === 1) {
                     $newShareId = BoardShareService::idForToken($token);
                     BoardShareService::saveLegal($newShareId, $legal);
                     BoardShareService::saveSurvey($newShareId, $surveyEnabled, $surveyIntro, $surveyQuestions);
+                    BoardShareService::saveFileOrder($newShareId, $fileSort, $fileOrder);
                     BoardShareService::setStatus($newShareId, $shareOnline);
                     $createdShareOnline = $shareOnline;
                     $relativeUrl = BoardShareService::buildPublicShareUrl($shareMode, $shareMode === 'article' ? $articleId : 0, $token);
@@ -939,6 +948,43 @@ if ($selectedCategoryId <= 0) {
     } else {
         $categoryName = ($selectedCategory = rex_media_category::get($selectedCategoryId)) ? $selectedCategory->getName() : '';
         echo '<p class="klxm-share-summary"><i class="rex-icon fa-folder" aria-hidden="true"></i> Alle Dateien aus <strong>' . htmlspecialchars($categoryName) . '</strong> – ' . ($mediaRows === [] ? 'der Ordner ist noch leer' : 'derzeit ' . count($mediaRows) . ' Datei(en)') . '. Neue Dateien in der Kategorie erscheinen automatisch.</p>';
+
+        // Reihenfolge auf der Seite: nach Titel, nach Dateiname oder selbst festgelegt (ziehen oder Pfeile)
+        $fileSort = (string) $defaultFormData['file_sort'];
+        $orderedRows = BoardShareService::sortShareFiles($mediaRows, BoardShareService::FILE_SORT_MANUAL, (array) $defaultFormData['file_order']);
+        $sortOptions = [
+            BoardShareService::FILE_SORT_TITLE => ['Nach Titel', 'Automatisch, A–Z. Zahlen am Anfang zählen richtig: „2 …“ vor „10 …“.'],
+            BoardShareService::FILE_SORT_FILENAME => ['Nach Dateiname', 'Automatisch nach dem Dateinamen, z. B. 01_…, 02_….'],
+            BoardShareService::FILE_SORT_MANUAL => ['Selbst festlegen', 'Dateien mit der Maus an die richtige Stelle ziehen oder mit den Pfeilen verschieben.'],
+        ];
+        echo '<fieldset class="klxm-file-sort"><legend>Reihenfolge auf der Seite</legend>';
+        foreach ($sortOptions as $sortValue => [$sortLabel, $sortHelp]) {
+            echo '<div class="radio"><label><input type="radio" name="file_sort" value="' . $sortValue . '"' . ($fileSort === $sortValue ? ' checked' : '') . '> <strong>' . $sortLabel . '</strong> <span class="text-muted">– ' . $sortHelp . '</span></label></div>';
+        }
+        echo '<div id="klxm-file-order"' . ($fileSort === BoardShareService::FILE_SORT_MANUAL ? '' : ' hidden') . '>';
+        if ($orderedRows === []) {
+            echo '<p class="help-block">Noch keine Dateien im Ordner. Sobald Dateien darin liegen, könnt ihr sie hier ordnen.</p>';
+        } else {
+            echo '<ol class="klxm-order-list" aria-describedby="klxm-order-help">';
+            foreach ($orderedRows as $orderRow) {
+                $orderTitle = $orderRow['title'] !== '' ? $orderRow['title'] : $orderRow['filename'];
+                echo '<li class="klxm-order-item" draggable="true" data-file="' . htmlspecialchars($orderRow['filename']) . '">'
+                    . '<span class="klxm-order-handle" aria-hidden="true"><i class="rex-icon fa-bars"></i></span>'
+                    . '<span class="klxm-order-no" aria-hidden="true"></span>'
+                    . '<span class="klxm-order-text"><strong>' . htmlspecialchars($orderTitle) . '</strong> <small class="text-muted">' . htmlspecialchars($orderRow['filename']) . '</small></span>'
+                    . '<span class="btn-group klxm-order-tools">'
+                    . '<button type="button" class="btn btn-default btn-xs klxm-order-up" aria-label="' . htmlspecialchars($orderTitle) . ' nach oben"><i class="rex-icon fa-arrow-up"></i></button>'
+                    . '<button type="button" class="btn btn-default btn-xs klxm-order-down" aria-label="' . htmlspecialchars($orderTitle) . ' nach unten"><i class="rex-icon fa-arrow-down"></i></button>'
+                    . '</span></li>';
+            }
+            echo '</ol>';
+            echo '<p id="klxm-order-help" class="help-block">Neue Dateien, die ihr später in den Ordner legt, erscheinen am Ende der Liste.</p>';
+            echo '<p class="sr-only" aria-live="polite" id="klxm-order-status"></p>';
+        }
+        echo '</div>';
+        echo '<input type="hidden" name="file_order" id="klxm-file-order-value" value="' . htmlspecialchars((string) json_encode(array_column($orderedRows, 'filename'), JSON_UNESCAPED_UNICODE)) . '">';
+        echo '<p class="help-block"><i class="rex-icon fa-info-circle"></i> Die Reihenfolge gilt für die Anzeige auf der Seite. <strong>Im ZIP</strong> hat sie keine Wirkung: Dort ordnet das Programm der Empfänger (Windows, macOS, …) die Dateien selbst, meist nach Dateiname.</p>';
+        echo '</fieldset>';
     }
     $closeSection();
 
