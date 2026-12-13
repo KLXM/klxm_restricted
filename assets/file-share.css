@@ -83,3 +83,4 @@ body.rex-theme-dark .klxm-stats-bar-track { background: #3b4652; }
 .klxm-survey-type .radio-inline { margin-right: 14px; }
 .klxm-survey-options { margin-left: 34px; }
 .klxm-survey-options[hidden] { display: none; }
+.klxm-request-options[hidden] { display: none !important; }

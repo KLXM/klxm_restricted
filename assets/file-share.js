@@ -76,25 +76,21 @@
         wrapper.className = 'row klxm-request-row';
         wrapper.style.marginBottom = '8px';
         wrapper.innerHTML = ''
-            + '<div class="col-sm-2"><input class="form-control" type="text" name="request_field_key[]" placeholder="Schlüssel, z. B. firma"></div>'
-            + '<div class="col-sm-3"><input class="form-control" type="text" name="request_field_label[]" placeholder="Beschriftung, z. B. Firma"></div>'
-            + '<div class="col-sm-2">'
-            + '  <select class="form-control" name="request_field_type[]">'
-            + '    <option value="text">Text</option>'
-            + '    <option value="textarea">Freitext</option>'
-            + '    <option value="checkbox">Checkbox</option>'
-            + '    <option value="select">Select</option>'
-            + '    <option value="radio">Radio</option>'
-            + '    <option value="rating">Rating (Sterne)</option>'
-            + '  </select>'
-            + '</div>'
-            + '<div class="col-sm-2"><input class="form-control" type="text" name="request_field_options[]" placeholder="Werte für Auswahl/Optionen"></div>'
-            + '<div class="col-sm-2">'
-            + '  <select class="form-control" name="request_field_required[]">'
-            + '    <option value="0">Optional</option>'
-            + '    <option value="1">Pflicht</option>'
-            + '  </select>'
-            + '</div>'
+            + '<input type="hidden" name="request_field_key[]" value="">'
+            + '<div class="col-sm-4"><input class="form-control" type="text" name="request_field_label[]" placeholder="Beschriftung, z. B. Name" aria-label="Beschriftung"></div>'
+            + '<div class="col-sm-3"><select class="form-control klxm-request-type" name="request_field_type[]" aria-label="Art">'
+            + '<option value="text">Textzeile</option>'
+            + '<option value="textarea">Textfeld</option>'
+            + '<option value="select">Auswahlliste</option>'
+            + '<option value="radio">Ankreuzen</option>'
+            + '<option value="checkbox">Häkchen</option>'
+            + '<option value="rating">Sterne 1–5</option>'
+            + '</select></div>'
+            + '<div class="col-sm-2"><input class="form-control klxm-request-options" type="text" name="request_field_options[]" placeholder="Antworten: A|B|C" aria-label="Antworten, mit | getrennt" hidden></div>'
+            + '<div class="col-sm-2"><select class="form-control" name="request_field_required[]" aria-label="Pflicht">'
+            + '<option value="0">Optional</option>'
+            + '<option value="1">Pflicht</option>'
+            + '</select></div>'
             + '<div class="col-sm-1"><button type="button" class="btn btn-default klxm-request-remove" title="Feld entfernen" aria-label="Feld entfernen"><i class="rex-icon fa-trash-o"></i></button></div>';
 
         return wrapper;
@@ -105,6 +101,18 @@
             return;
         }
         window.__klxmRequestBuilderBound = true;
+
+        document.addEventListener('change', function (event) {
+            var typeSelect = event.target.closest('.klxm-request-type');
+            if (!typeSelect) {
+                return;
+            }
+            var row = typeSelect.closest('.klxm-request-row');
+            var options = row ? row.querySelector('.klxm-request-options') : null;
+            if (options) {
+                options.hidden = typeSelect.value !== 'select' && typeSelect.value !== 'radio';
+            }
+        });
 
         document.addEventListener('click', function (event) {
             var addButton = event.target.closest('#klxm-request-add-row');
@@ -123,18 +131,6 @@
 
             var row = removeButton.closest('.klxm-request-row');
             if (!row) {
-                return;
-            }
-
-            var containerRef = document.getElementById('klxm-request-fields');
-            if (containerRef && containerRef.querySelectorAll('.klxm-request-row').length <= 1) {
-                row.querySelectorAll('input, select, textarea').forEach(function (field) {
-                    if (field.type === 'checkbox') {
-                        field.checked = false;
-                    } else {
-                        field.value = '';
-                    }
-                });
                 return;
             }
 
@@ -198,25 +194,6 @@
             var rowRef = removeButton.closest('.klxm-file-limit-row');
             var liveContainerForRemove = document.getElementById('klxm-file-limit-rows');
             if (!rowRef || !liveContainerForRemove) {
-                return;
-            }
-
-            if (liveContainerForRemove.querySelectorAll('.klxm-file-limit-row').length <= 1) {
-                rowRef.querySelectorAll('input, select, textarea').forEach(function (field) {
-                    if (field.type === 'checkbox') {
-                        field.checked = false;
-                    } else {
-                        field.value = '';
-                    }
-                });
-                rowRef.querySelectorAll('input[id^="REX_MEDIALIST_"]').forEach(function (hiddenField) {
-                    hiddenField.value = '';
-                });
-                rowRef.querySelectorAll('select[id^="REX_MEDIALIST_SELECT_"]').forEach(function (listSelect) {
-                    while (listSelect.options.length > 0) {
-                        listSelect.remove(0);
-                    }
-                });
                 return;
             }
 

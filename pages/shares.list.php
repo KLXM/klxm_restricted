@@ -9,6 +9,7 @@ use rex;
 use rex_addon;
 use rex_article;
 use rex_csrf_token;
+use rex_string;
 use rex_media_category;
 use rex_request;
 use rex_sql;
@@ -390,8 +391,7 @@ if (rex_request('create_file_share', 'int', 0) === 1) {
         }
 
         $fileDownloadLimits = [];
-        $fileLimitRowCount = max(count($fileLimitMedialists), count($fileLimitValues));
-        for ($i = 0; $i < $fileLimitRowCount; $i++) {
+        foreach (array_unique(array_merge(array_keys($fileLimitMedialists), array_keys($fileLimitValues))) as $i) {
             $medialistRaw = isset($fileLimitMedialists[$i]) && is_string($fileLimitMedialists[$i]) ? trim($fileLimitMedialists[$i]) : '';
             $maxRaw = isset($fileLimitValues[$i]) && is_string($fileLimitValues[$i]) ? trim($fileLimitValues[$i]) : '';
 
@@ -418,6 +418,15 @@ if (rex_request('create_file_share', 'int', 0) === 1) {
         $allowedTypes = ['text', 'textarea', 'checkbox', 'select', 'radio', 'rating'];
         for ($i = 0; $i < $rowCount; $i++) {
             $key = isset($requestFieldKeys[$i]) && is_string($requestFieldKeys[$i]) ? trim($requestFieldKeys[$i]) : '';
+            $labelForKey = isset($requestFieldLabels[$i]) && is_string($requestFieldLabels[$i]) ? trim($requestFieldLabels[$i]) : '';
+            if ($key === '' && $labelForKey !== '') {
+                $key = substr(rex_string::normalize($labelForKey), 0, 40) ?: 'feld';
+            }
+            $baseKey = $key;
+            $keyNo = 2;
+            while ($key !== '' && in_array($key, array_column($requestFields, 'key'), true)) {
+                $key = $baseKey . '_' . $keyNo++;
+            }
             $label = isset($requestFieldLabels[$i]) && is_string($requestFieldLabels[$i]) ? trim($requestFieldLabels[$i]) : '';
             $type = isset($requestFieldTypes[$i]) && is_string($requestFieldTypes[$i]) ? trim($requestFieldTypes[$i]) : 'text';
             $requiredRaw = $requestFieldRequired[$i] ?? '0';
@@ -1078,19 +1087,15 @@ if ($selectedCategoryId <= 0) {
     echo '</div>';
 
     echo '<div class="panel panel-default">';
-    echo '<div class="panel-heading"><strong>Zusätzliche Felder</strong> <small class="text-muted">– E-Mail ist immer dabei</small></div>';
+    echo '<div class="panel-heading"><strong>Zusätzliche Felder</strong> <small class="text-muted">– optional, meist nicht nötig</small></div>';
     echo '<div class="panel-body">';
-    echo '<p class="help-block">Je Feld: Schlüssel (intern), Beschriftung, Typ und Pflicht. Bei Auswahl und Optionen die Werte mit | trennen, z. B. Einkauf|Bauleitung|Geschäftsführung. Bewertung nutzt 1 bis 5 Sterne.</p>';
+    echo '<p class="help-block">Die E-Mail-Adresse wird immer abgefragt. Hier könnt ihr <strong>weitere Angaben zur Person</strong> abfragen, z. B. Name oder Firma. '
+        . 'Sie stehen bei der einzelnen Anfrage unter „Statistik und Anfragen“ und werden <strong>zusammen mit der E-Mail-Adresse gelöscht</strong>, wenn die Frist abgelaufen ist. '
+        . '<strong>Nicht für die Statistik</strong> – Fragen für die Auswertung (z. B. Institution, Anlass) gehören in Schritt 7.</p>';
     echo '<div id="klxm-request-fields">';
 
     $requestFieldRows = is_array($defaultFormData['request_fields']) ? $defaultFormData['request_fields'] : [];
-    if ($requestFieldRows === []) {
-        $requestFieldRows = [
-            ['key' => '', 'label' => '', 'type' => 'text', 'required' => '0', 'options' => ''],
-            ['key' => '', 'label' => '', 'type' => 'text', 'required' => '0', 'options' => ''],
-            ['key' => '', 'label' => '', 'type' => 'text', 'required' => '0', 'options' => ''],
-        ];
-    }
+    $requestTypeLabels = ['text' => 'Textzeile', 'textarea' => 'Textfeld', 'select' => 'Auswahlliste', 'radio' => 'Ankreuzen', 'checkbox' => 'Häkchen', 'rating' => 'Sterne 1–5'];
 
     foreach ($requestFieldRows as $requestFieldRow) {
         $rowKey = htmlspecialchars((string) ($requestFieldRow['key'] ?? ''));
@@ -1098,27 +1103,21 @@ if ($selectedCategoryId <= 0) {
         $rowType = (string) ($requestFieldRow['type'] ?? 'text');
         $rowRequired = (string) ($requestFieldRow['required'] ?? '0');
         $rowOptions = htmlspecialchars((string) ($requestFieldRow['options'] ?? ''));
+        $hasOptions = in_array($rowType, ['select', 'radio'], true);
 
         echo '<div class="row klxm-request-row" style="margin-bottom:8px;">';
-        echo '<div class="col-sm-2"><input class="form-control" type="text" name="request_field_key[]" placeholder="Schlüssel, z. B. firma" value="' . $rowKey . '"></div>';
-        echo '<div class="col-sm-3"><input class="form-control" type="text" name="request_field_label[]" placeholder="Beschriftung, z. B. Firma" value="' . $rowLabel . '"></div>';
-        echo '<div class="col-sm-2">';
-        echo '<select class="form-control" name="request_field_type[]">';
-        echo '<option value="text"' . ($rowType === 'text' ? ' selected' : '') . '>Text</option>';
-        echo '<option value="textarea"' . ($rowType === 'textarea' ? ' selected' : '') . '>Freitext</option>';
-        echo '<option value="checkbox"' . ($rowType === 'checkbox' ? ' selected' : '') . '>Checkbox</option>';
-        echo '<option value="select"' . ($rowType === 'select' ? ' selected' : '') . '>Select</option>';
-        echo '<option value="radio"' . ($rowType === 'radio' ? ' selected' : '') . '>Radio</option>';
-        echo '<option value="rating"' . ($rowType === 'rating' ? ' selected' : '') . '>Rating (Sterne)</option>';
-        echo '</select>';
-        echo '</div>';
-        echo '<div class="col-sm-2"><input class="form-control" type="text" name="request_field_options[]" placeholder="Werte für Auswahl/Optionen" value="' . $rowOptions . '"></div>';
-        echo '<div class="col-sm-2">';
-        echo '<select class="form-control" name="request_field_required[]">';
+        echo '<input type="hidden" name="request_field_key[]" value="' . $rowKey . '">';
+        echo '<div class="col-sm-4"><input class="form-control" type="text" name="request_field_label[]" placeholder="Beschriftung, z. B. Name" aria-label="Beschriftung" value="' . $rowLabel . '"></div>';
+        echo '<div class="col-sm-3"><select class="form-control klxm-request-type" name="request_field_type[]" aria-label="Art">';
+        foreach ($requestTypeLabels as $typeValue => $typeLabel) {
+            echo '<option value="' . $typeValue . '"' . ($rowType === $typeValue ? ' selected' : '') . '>' . $typeLabel . '</option>';
+        }
+        echo '</select></div>';
+        echo '<div class="col-sm-2"><input class="form-control klxm-request-options" type="text" name="request_field_options[]" placeholder="Antworten: A|B|C" aria-label="Antworten, mit | getrennt" value="' . $rowOptions . '"' . ($hasOptions ? '' : ' hidden') . '></div>';
+        echo '<div class="col-sm-2"><select class="form-control" name="request_field_required[]" aria-label="Pflicht">';
         echo '<option value="0"' . ($rowRequired === '0' ? ' selected' : '') . '>Optional</option>';
         echo '<option value="1"' . ($rowRequired === '1' ? ' selected' : '') . '>Pflicht</option>';
-        echo '</select>';
-        echo '</div>';
+        echo '</select></div>';
         echo '<div class="col-sm-1"><button type="button" class="btn btn-default klxm-request-remove" title="Feld entfernen" aria-label="Feld entfernen"><i class="rex-icon fa-trash-o"></i></button></div>';
         echo '</div>';
     }
@@ -1157,7 +1156,7 @@ if ($selectedCategoryId <= 0) {
             . '<button type="button" class="btn btn-default klxm-survey-remove" title="Frage löschen" aria-label="Frage löschen"><i class="rex-icon fa-trash-o"></i></button>'
             . '</div></div>';
         $html .= '<div class="klxm-survey-type">'
-            . '<label class="radio-inline"><input type="radio" name="survey_q[' . $index . '][type]" value="choice"' . ($isChoice ? ' checked' : '') . '> Antworten zur Auswahl (eine ankreuzen)</label>'
+            . '<label class="radio-inline"><input type="radio" name="survey_q[' . $index . '][type]" value="choice"' . ($isChoice ? ' checked' : '') . '> Antworten zur Ankreuzen</label>'
             . '<label class="radio-inline"><input type="radio" name="survey_q[' . $index . '][type]" value="text"' . ($isChoice ? '' : ' checked') . '> Freie Antwort (Textfeld)</label>'
             . '</div>';
         $html .= '<div class="klxm-survey-options"' . ($isChoice ? '' : ' hidden') . '><label>Antworten – <span class="text-muted">eine je Zeile</span></label>'

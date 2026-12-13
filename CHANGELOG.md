@@ -11,6 +11,10 @@ Alle nennenswerten Änderungen an diesem Addon werden in dieser Datei dokumentie
 
 ### Behoben
 - **Leerer Ordner:** Bei einer Freigabe „Ganze Kategorie“ mit noch leerem Ordner fehlten beim Anlegen und Bearbeiten die Schritte 2 bis 7. Jetzt erscheint das ganze Formular mit dem Hinweis „der Ordner ist noch leer“.
+- **Papierkorb bei Zeilen:** In „Kontingent je Datei“ und „Zusätzliche Felder“ ließ sich die letzte Zeile nicht entfernen (sie wurde nur geleert). Außerdem gingen nach dem Entfernen einer Kontingent-Zeile die folgenden beim Speichern verloren.
+
+### Geändert
+- **Zusätzliche Felder im Anfrageformular:** starten leer statt mit drei leeren Zeilen und sind erklärt (Angaben zur Person, werden mit der E-Mail-Adresse gelöscht, nicht für die Statistik). Der technische Schlüssel entfällt im Formular und wird aus der Beschriftung gebildet; verständliche Arten (Textzeile, Textfeld, Auswahlliste, Ankreuzen, Häkchen, Sterne 1–5), das Feld für Antworten erscheint nur bei Auswahl.
 
 ## [2.7.1] - 2026-12-13
 
