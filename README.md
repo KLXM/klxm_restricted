@@ -23,6 +23,7 @@ KLXM Restricted ist eine leichte Alternative zu YCom für typische Freigabe- und
 - [Impressum, Datenschutz und AGB](#impressum-datenschutz-und-agb)
 - [Freigabe anfordern (Formular)](#freigabe-anfordern-formular)
 - [Statistik](#statistik)
+- [Download-Kontingente je Datei](#download-kontingente-je-datei)
 - [Ordner schützen (aus mediaplace)](#ordner-schützen-aus-mediaplace)
 - [Geschützte Dateien und Kategorien](#geschützte-dateien-und-kategorien)
 - [Wer darf teilen?](#wer-darf-teilen)
@@ -95,7 +96,8 @@ Freigabe. Für Anfrageformular, Statistik-Angaben, AGB-Bestätigung oder eigene 
    legt *KLXM Restricted → Einstellungen → Setup → Module synchronisieren* an.
 2. **Freigabe anlegen:** *KLXM Restricted → Dateien teilen → Freigaben → Neue Freigabe* (oder in der Übersicht **Freigabe erstellen**). Das Formular führt in sieben Schritten durch
    Quelle, Dateien, Ausgabeseite, Zugriff, Rechtliches, Anfrageformular und Statistik-Angaben. Oder direkt aus mediaplace – siehe unten.
-3. **Link weitergeben:** Nach dem Speichern erscheint der Freigabelink. In der Liste der Freigaben kopiert ihr ihn mit
+3. **Online schalten:** Neue Freigaben starten offline – angemeldet seht ihr auf der Seite eine Vorschau. Passt alles, in der Liste **Online schalten**.
+4. **Link weitergeben:** Nach dem Speichern erscheint der Freigabelink. In der Liste der Freigaben kopiert ihr ihn mit
    **Link kopieren** jederzeit wieder.
 
 ![Neue Freigabe: nummerierte Schritte, Dateien aus mediaplace schon eingetragen](https://raw.githubusercontent.com/KLXM/klxm_restricted/assets/backend-formular.png)
@@ -119,7 +121,8 @@ Mit [mediaplace](https://github.com/FriendsOfREDAXO/mediaplace) ab 3.7 geht es o
 - **Eine Datei:** Im Detailfenster zeigt **Zugriff**, ob die Datei geschützt ist und für wen, und **Freigaben**, in
   welchen Freigaben sie steckt, ob diese aktiv sind und wie oft die Datei dort geladen wurde. Darunter
   **Freigabe erstellen** für diese eine Datei.
-- **Auf einen Blick:** Ein Schloss markiert geschützte Kategorien im Kategoriebaum und geschützte Dateien im Raster,
+- **Download-Kontingent:** im Detailfenster unter den Freigaben – [siehe unten](#download-kontingente-je-datei).
+- **Auf einen Blick:** Ein Schloss markiert geschützte Kategorien im Kategoriebaum (statt des Ordnersymbols) und geschützte Dateien im Raster,
   ein Teilen-Symbol Dateien in aktiven Freigaben. Der Tooltip nennt Rollen bzw. Freigaben.
 
 | Mehrfachauswahl | Detailfenster |
@@ -132,17 +135,18 @@ Beides erscheint nur für Benutzer mit dem Recht `klxm_restricted[share]`.
 
 | Einstellung | Wirkung |
 |---|---|
+| **Online / offline** | Offline sehen Besucher auf der Seite nichts (kein Formular, keine Dateien), Links und Downloads sind gesperrt; angemeldete Redakteure sehen eine Vorschau mit Hinweis. **Neue Freigaben starten offline.** Umschalten im Formular (Schritt 3) oder in der Liste mit *Online schalten* / *Offline nehmen* |
 | **Ausgabeseite** | Seite mit dem Modul, auf der die Dateien erscheinen (Pflicht) |
 | **Titel, Beschreibung** | Kopf der Freigabe auf der Website |
 | **Quelle** | *Komplette Kategorie* (neue Dateien dort sind automatisch dabei), *Manuelle Gruppierung* (Dateien einer Kategorie mit Rubriken) oder *Kategorisierter Share* (mehrere Rubriken, je Rubrik Dateien beliebiger Kategorien oder eine Kategorie) |
 | **Ablauf** | Datum und Uhrzeit, danach ist der Link ungültig |
 | **Passwort** | wird vor dem Zugriff abgefragt |
 | **Maximale Downloads** | für die ganze Freigabe (Einzel- und ZIP-Downloads zusammen) |
-| **Kontingent je Datei** | z. B. eine Datei höchstens 50-mal; danach wird sie nicht mehr angeboten |
+| **Kontingent je Datei** | nur in dieser Freigabe, z. B. eine Datei höchstens 50-mal; danach wird sie nicht mehr angeboten. Für ein Kontingent über alle Freigaben siehe [Download-Kontingente](#download-kontingente-je-datei) |
 | **ZIP-Downloads** | alle, ausgewählte oder einzelne Dateien als ZIP – mit Ordnern je Rubrik |
 | **Rechtliches** | Impressum, Datenschutz, AGB und AGB-Bestätigung – siehe unten |
 | **Anfrageformular** | ob Besucher ohne Link eine Freigabe anfordern können – siehe unten |
-| **Statistik-Angaben** | freiwilliger Fragebogen vor den Dateien – siehe [Statistik](#statistik) |
+| **Statistik-Angaben** | Pflichtfragen im Anfrageformular oder freiwilliger Fragebogen vor den Dateien – siehe [Statistik](#statistik) |
 
 ## Impressum, Datenschutz und AGB
 
@@ -190,9 +194,17 @@ IP-Adressen werden nicht gespeichert, bei Anfragen nur eine Prüfsumme mit eigen
 
 ### Statistik-Angaben (optional je Freigabe)
 
-Schritt 7 im Formular: Vor den Dateien erscheint ein kurzer Fragebogen – „Zu statistischen Zwecken fragen wir …“. Alle
-Fragen sind freiwillig, **Überspringen** ist immer möglich, gefragt wird einmal je Sitzung. Downloads werden mit den
-Angaben verknüpft, so seht ihr auch, *wer* *was* lädt.
+Schritt 7 im Formular, zwei Wege:
+
+- **Im Anfrageformular – Pflicht:** Die Fragen stehen im Anfrageformular unter der E-Mail-Adresse und müssen
+  beantwortet werden; erst dann geht der persönliche Link raus. Die Angaben werden als eigener Datensatz **ohne
+  E-Mail-Adresse** gespeichert und mit allen Downloads über diesen Link verknüpft – auch in einer neuen Sitzung (anderer
+  Browser, Mail-App). Wer den allgemeinen Freigabelink direkt bekommt (ohne Anfrage), sieht die Fragen freiwillig vor
+  den Dateien. Nur mit Anfrageformular; ist es aus, wird freiwillig vor den Dateien gefragt.
+- **Vor den Dateien – freiwillig:** ein kurzer Fragebogen – „Zu statistischen Zwecken fragen wir …“. **Überspringen**
+  ist immer möglich, gefragt wird einmal je Sitzung.
+
+Downloads werden mit den Angaben verknüpft, so seht ihr auch, *wer* *was* lädt.
 
 Fragen pflegt ihr als Liste, eine je Zeile:
 
@@ -202,8 +214,9 @@ Wofür nutzen Sie das Material?
 Region | Nord | Süd | West | Ost | Ausland
 ```
 
-Nur die Frage = Freitext; mit `|` getrennte Antworten = Auswahl (bis fünf als Optionen, mehr als Liste). Eine Frage
-„Region“ ist die genaueste Herkunftsangabe – ohne Ortung.
+Nur die Frage = Freitext; mit `|` getrennte Antworten = Auswahl, nur eine Antwort möglich (vor den Dateien bis fünf als
+Optionen, im Anfrageformular bis acht untereinander, mehr als Liste). „Sonstige“ einfach als letzte Antwort anhängen.
+Eine Frage „Region“ ist die genaueste Herkunftsangabe – ohne Ortung.
 
 | Fragebogen auf der Website | Schritt 7 im Formular |
 |---|---|
@@ -219,11 +232,30 @@ Nur die Frage = Freitext; mit `|` getrennte Antworten = Auswahl (bis fünf als O
 - **Statistik-Angaben:** Verteilung je Frage, Freitexte als Liste
 - **Downloads nach Angaben:** z. B. wie viele Downloads von Presse, Behörden, Vereinen
 - **Export:** CSV der Downloads, der Anfragen und der Statistik-Angaben (eine Zeile je Besucher, eine Spalte je Frage,
-  mit Zahl der Downloads); **PDF-Bericht** mit pdfout
+  mit Zahl der Downloads); **PDF-Bericht** mit pdfout: Kennzahlen, Statistik-Angaben mit Anteilen, Downloads nach
+  Angaben, Dateien mit Kontingent, Verlauf nach Monaten – **ohne E-Mail-Adressen**, zum Weitergeben
 
 In der Liste der Freigaben zeigt **Stats** die Kurzfassung, in mediaplace das Detailfenster die Downloads je Datei.
 
 ![Auswertung einer Freigabe](https://raw.githubusercontent.com/KLXM/klxm_restricted/assets/backend-auswertung.png)
+
+## Download-Kontingente je Datei
+
+Ein Kontingent an der **Datei** legt fest, wie oft sie insgesamt geladen werden darf – über **alle Freigaben** zusammen,
+Einzel- und ZIP-Downloads (jede Datei im ZIP zählt einmal). Ist es ausgeschöpft, wird die Datei in keiner Freigabe mehr
+angeboten und fehlt im ZIP; die übrigen Dateien bleiben verfügbar. Gilt zusätzlich ein Kontingent der Freigabe, zählt
+das, was zuerst erschöpft ist.
+
+- **In mediaplace:** Datei öffnen → *Freigaben* → **Download-Kontingent**: Zahl eintragen, *Speichern* (leer =
+  unbegrenzt), Stand „12 von 50 geladen, noch 38“, **Zähler zurücksetzen** (bisherige Downloads zählen nicht mehr, die
+  Statistik bleibt).
+- **Übersicht:** *Dateien teilen → Download-Kontingente* – alle Dateien mit Kontingent, Stand, aktive Freigaben;
+  festlegen, ändern, zurücksetzen, entfernen.
+- Gezählt wird aus der Download-Statistik. Beim Umbenennen in mediaplace wandert das Kontingent mit, beim Löschen der
+  Datei wird es entfernt.
+
+Zusammen mit der Quelle *Komplette Kategorie* reicht danach: Dateien in den geschützten Ordner legen – sie erscheinen in
+der Freigabe, mit ihrem Kontingent.
 
 ## Ordner schützen (aus mediaplace)
 
@@ -406,6 +438,10 @@ KLXM\Restricted\Media\CategoryProtection::setRoles($categoryId, [KLXM\Restricted
 KLXM\Restricted\Media\SharePermission::reason($filename);
 // Aktive Freigaben je Datei
 KLXM\Restricted\Media\BoardShareService::activeSharesByFile();
+// Download-Kontingent einer Datei (alle Freigaben): setzen (0 = entfernen), Stand, Zähler zurücksetzen
+KLXM\Restricted\Media\FileQuota::set('preisliste.pdf', 100);
+KLXM\Restricted\Media\FileQuota::state('preisliste.pdf'); // ['max' => 100, 'count' => 12, 'remaining' => 88] oder null
+KLXM\Restricted\Media\FileQuota::reset('preisliste.pdf');
 // media/.htaccess an den Stand anpassen (Einstellung „Direktzugriff schützen“)
 KLXM\Restricted\Media\DirectAccessGuard::sync();
 ```
@@ -425,7 +461,8 @@ ZIP-Aufträge räumt ein Cronjob auf.
 
 rex-api: `klxm_restricted_matrix_update` (Backend, nur Admins, CSRF; POST `item_type`, `item_id`, `role_id`, `state`),
 `klxm_restricted_media_protect` (Backend, Recht `klxm_restricted[protect]`, CSRF; POST `action=protect|unprotect`,
-`category_id`, Antwort `{ok, message}`) sowie
+`category_id`, Antwort `{ok, message}`), `klxm_restricted_file_quota` (Backend, Recht `klxm_restricted[share]` und
+Zugriff auf die Datei, CSRF; POST `file`, `action=set|reset`, `max`, Antwort `{ok, message, text, exhausted}`) sowie
 `klxm_restricted_passkey_login_options`, `…_login_verify`, `…_register_options`, `…_register_verify` (WebAuthn).
 
 ## Lizenz und Changelog

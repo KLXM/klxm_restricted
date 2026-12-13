@@ -128,3 +128,8 @@ body.rex-theme-dark {
 .kx-tree-table mark { padding: 0 1px; background: #fde68a; color: inherit; }
 .kx-tree-table .kx-own { font-weight: 500; }
 @media (prefers-reduced-motion: reduce) { .kx-tree-toggle .rex-icon { transition: none; } }
+/* Online/Offline-Schalter der Freigabe */
+.klxm-share-online { margin: 0 0 15px; padding: 10px 12px; border-left: 4px solid #9aa5b1; background: rgba(154, 165, 177, .12); border-radius: 4px; }
+.klxm-share-online.is-online { border-left-color: #3bb594; background: rgba(59, 181, 148, .1); }
+.klxm-share-online label { margin: 0; }
+.klxm-share-online .help-block { margin: 4px 0 0 20px; }

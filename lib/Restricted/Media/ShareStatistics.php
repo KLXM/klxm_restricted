@@ -187,7 +187,7 @@ final class ShareStatistics
         if ($d['answers'] !== []) {
             $html .= '<h4>Statistik-Angaben</h4><div class="row">';
             foreach ($d['answers'] as $question => $values) {
-                $isFreeText = count($values) > 12 || max($values) === 1 && count($values) > 5;
+                $isFreeText = self::isFreeText($shareId, (string) $question, $values);
                 $html .= '<div class="col-md-6"><h5 class="klxm-stats-question">' . htmlspecialchars($question) . '</h5>';
                 if ($isFreeText) {
                     $html .= '<ul class="klxm-stats-freetext">';
@@ -203,18 +203,10 @@ final class ShareStatistics
             $html .= '</div>';
 
             // Downloads nach Angaben (nur Auswahlfragen): wer lädt wie viel
-            $byQuestion = [];
-            foreach ($d['events_by_answers'] as $row) {
-                foreach ((array) json_decode((string) ($row['answers'] ?? ''), true) as $question => $value) {
-                    if (isset($d['answers'][$question]) && count($d['answers'][$question]) <= 12) {
-                        $byQuestion[$question][(string) $value] = ($byQuestion[$question][(string) $value] ?? 0) + (int) $row['events'];
-                    }
-                }
-            }
+            $byQuestion = self::downloadsByAnswer($shareId, $d);
             if ($byQuestion !== []) {
                 $html .= '<h4>Downloads nach Angaben</h4><div class="row">';
                 foreach ($byQuestion as $question => $values) {
-                    arsort($values);
                     $html .= '<div class="col-md-6"><h5 class="klxm-stats-question">' . htmlspecialchars($question) . '</h5>' . self::bars($values) . '</div>';
                 }
                 $html .= '</div>';
@@ -222,6 +214,150 @@ final class ShareStatistics
         }
 
         return $html . '</div></section>';
+    }
+
+    /** @var array<int, array<string, bool>> Fragen je Freigabe: Beschriftung => Freitext? */
+    private static array $questionTypes = [];
+
+    /**
+     * Freitext-Frage statt Auswahl? Nach der Fragenliste der Freigabe; unbekannte (gelöschte) Fragen nach den Antworten.
+     *
+     * @param array<string, int> $values
+     */
+    private static function isFreeText(int $shareId, string $question, array $values): bool
+    {
+        if (!isset(self::$questionTypes[$shareId])) {
+            self::$questionTypes[$shareId] = [];
+            $share = BoardShareService::getShareById($shareId);
+            foreach ($share !== null ? BoardShareService::surveyQuestions($share) : [] as $q) {
+                self::$questionTypes[$shareId][$q['label']] = $q['options'] === [];
+            }
+        }
+
+        return self::$questionTypes[$shareId][$question] ?? (count($values) > 30 || max($values) === 1 && count($values) > 5);
+    }
+
+    /**
+     * Downloads (Vorgänge) je Antwort der Auswahlfragen
+     *
+     * @param array<string, mixed> $d Ergebnis von collect()
+     * @return array<string, array<string, int>>
+     */
+    private static function downloadsByAnswer(int $shareId, array $d): array
+    {
+        $byQuestion = [];
+        foreach ($d['events_by_answers'] as $row) {
+            foreach ((array) json_decode((string) ($row['answers'] ?? ''), true) as $question => $value) {
+                if (isset($d['answers'][$question]) && !self::isFreeText($shareId, (string) $question, $d['answers'][$question])) {
+                    $byQuestion[$question][(string) $value] = ($byQuestion[$question][(string) $value] ?? 0) + (int) $row['events'];
+                }
+            }
+        }
+        foreach ($byQuestion as &$values) {
+            arsort($values);
+        }
+
+        return $byQuestion;
+    }
+
+    /**
+     * PDF-Bericht einer Freigabe (HTML für pdfout/dompdf): Kennzahlen, Dateien, Statistik-Angaben mit Anteilen,
+     * Downloads nach Angaben, Verlauf nach Monaten. Ohne E-Mail-Adressen – der Bericht darf weitergegeben werden.
+     *
+     * @param array{requests?: int, mails?: int} $requestTotals
+     */
+    public static function pdfHtml(int $shareId, string $title, string $period, array $requestTotals, string $from = '', string $to = ''): string
+    {
+        $d = self::collect($shareId, $from, $to);
+        $t = $d['totals'];
+        $e = static fn (string $v): string => htmlspecialchars($v, ENT_QUOTES);
+        $table = static function (array $values, string $col) use ($e): string {
+            $sum = max(1, array_sum($values));
+            $max = max(1, max($values));
+            $html = '<table><thead><tr><th style="width:52%">' . $e($col) . '</th><th class="num">Anzahl</th><th class="num">Anteil</th><th class="barcol"></th></tr></thead><tbody>';
+            foreach ($values as $label => $value) {
+                $html .= '<tr><td>' . $e((string) $label) . '</td><td class="num">' . $value . '</td><td class="num">' . number_format($value / $sum * 100, 1, ',', '') . ' %</td>'
+                    . '<td class="barcol"><div class="bar" style="width:' . round($value / $max * 100) . '%"></div></td></tr>';
+            }
+
+            return $html . '</tbody></table>';
+        };
+
+        $html = '<!doctype html><html lang="de"><head><meta charset="utf-8"><title>' . $e($title) . '</title><style>'
+            . 'body{font-family:"DejaVu Sans",Arial,sans-serif;color:#102033;margin:10px 18px;font-size:11px}'
+            . '.header{border-bottom:3px solid #1f5ea8;padding-bottom:8px;margin-bottom:14px}'
+            . '.title{font-size:20px;font-weight:bold;margin:0 0 4px}.meta{color:#4f6378;font-size:10px}'
+            . '.cards{margin:10px 0 6px;border-collapse:separate;border-spacing:6px 0}.card{width:25%;vertical-align:top;background:#f3f8ff;border:1px solid #d4e4fb;padding:8px}'
+            . '.card-label{font-size:9px;color:#4f6378;text-transform:uppercase}.card-value{font-size:20px;font-weight:bold;color:#1f5ea8}'
+            . 'h2{font-size:14px;margin:16px 0 6px;color:#1f5ea8}h3{font-size:12px;margin:10px 0 4px}'
+            . 'table{width:100%;border-collapse:collapse;margin-bottom:10px}th{background:#1f5ea8;color:#fff;font-size:10px;text-align:left;padding:5px}'
+            . 'td{font-size:10px;padding:4px 5px;border-bottom:1px solid #dfe8f5}.num{text-align:right;white-space:nowrap}'
+            . '.barcol{width:22%}.bar{height:8px;background:#1f5ea8}.muted{color:#6f8094}'
+            . '.footer{margin-top:14px;font-size:9px;color:#6f8094;border-top:1px solid #dfe8f5;padding-top:6px}'
+            . '</style></head><body>';
+        $html .= '<div class="header"><p class="title">' . $e($title) . '</p><div class="meta">Zeitraum: ' . $e($period) . ' · erstellt am ' . date('d.m.Y, H:i') . ' Uhr</div></div>';
+
+        $cards = [
+            'Downloads' => (int) ($t['events'] ?? 0),
+            'davon ZIP' => (int) ($t['zip_events'] ?? 0),
+            'Geladene Dateien' => (int) ($t['files'] ?? 0),
+            'Anfragen' => (int) ($requestTotals['requests'] ?? 0),
+        ];
+        // Kacheln als Tabelle – dompdf bricht inline-blocks sonst um
+        $html .= '<table class="cards"><tr>';
+        foreach ($cards as $label => $value) {
+            $html .= '<td class="card"><div class="card-label">' . $e($label) . '</div><div class="card-value">' . $value . '</div></td>';
+        }
+        $html .= '</tr></table><p class="muted">Ein Download ist ein Vorgang (eine Datei oder ein ZIP). „Geladene Dateien“ zählt jede Datei einzeln, auch in ZIPs. '
+            . 'Statistik-Angaben: ' . (int) $d['survey_answered'] . ' ausgefüllt' . ($d['survey_total'] > $d['survey_answered'] ? ', ' . ($d['survey_total'] - $d['survey_answered']) . ' übersprungen' : '') . '.</p>';
+
+        if ($d['answers'] !== []) {
+            $html .= '<h2>Statistik-Angaben</h2>';
+            foreach ($d['answers'] as $question => $values) {
+                $html .= '<h3>' . $e((string) $question) . '</h3>';
+                if (self::isFreeText($shareId, (string) $question, $values)) {
+                    $html .= '<p>' . implode(' · ', array_map($e, array_slice(array_map('strval', array_keys($values)), 0, 40))) . '</p>';
+                } else {
+                    $html .= $table($values, 'Antwort');
+                }
+            }
+            $byQuestion = self::downloadsByAnswer($shareId, $d);
+            if ($byQuestion !== []) {
+                $html .= '<h2>Downloads nach Angaben</h2>';
+                foreach ($byQuestion as $question => $values) {
+                    $html .= '<h3>' . $e((string) $question) . '</h3>' . $table($values, 'Antwort');
+                }
+            }
+        }
+
+        if ($d['files'] !== []) {
+            $html .= '<h2>Dateien</h2><table><thead><tr><th>Datei</th><th class="num">einzeln</th><th class="num">im ZIP</th><th class="num">gesamt</th><th class="num">Kontingent</th><th class="num">zuletzt</th></tr></thead><tbody>';
+            foreach ($d['files'] as $file) {
+                $name = (string) $file['filename'];
+                $quota = FileQuota::state($name);
+                $titleText = trim((string) ($file['title'] ?? ''));
+                $html .= '<tr><td>' . ($titleText !== '' ? '<strong>' . $e($titleText) . '</strong><br>' : '') . '<span class="muted">' . $e($name) . '</span></td>'
+                    . '<td class="num">' . (int) $file['single'] . '</td><td class="num">' . (int) $file['in_zip'] . '</td><td class="num">' . (int) $file['total'] . '</td>'
+                    . '<td class="num">' . ($quota !== null ? $quota['count'] . ' / ' . $quota['max'] : '–') . '</td><td class="num">' . self::date((string) $file['last']) . '</td></tr>';
+            }
+            $html .= '</tbody></table>';
+        }
+
+        $months = [];
+        foreach ($d['days'] as $day) {
+            $key = substr((string) $day['day'], 0, 7);
+            $months[$key] = ($months[$key] ?? 0) + (int) $day['events'];
+        }
+        if ($months !== []) {
+            ksort($months);
+            $labelled = [];
+            foreach ($months as $key => $value) {
+                $labelled[substr($key, 5, 2) . '/' . substr($key, 0, 4)] = $value;
+            }
+            $html .= '<h2>Verlauf nach Monaten</h2>' . $table($labelled, 'Monat');
+        }
+
+        return $html . '<div class="footer">Ohne E-Mail-Adressen und IP-Adressen – Angaben nur zusammengefasst.</div></body></html>';
     }
 
     /** @param array<string, int> $rows */

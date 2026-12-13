@@ -112,12 +112,31 @@ lassen sich hinterlegen:
 
 Bleibt alles leer, erscheint nichts davon.
 
-### Statistik-Angaben (freiwillig)
+### Statistik-Angaben
 
-Wollt ihr wissen, wer euer Material nutzt, schaltet in Schritt 7 **Statistik-Angaben abfragen** ein und tragt die Fragen
-ein – eine je Zeile, Antwortmöglichkeiten mit `|` getrennt, z. B. `Organisation | Presse | Behörde | Verein`. Besucher
-sehen die Fragen einmal vor den Dateien und können sie überspringen. Die Auswertung steht unter **Dateien teilen → Statistik und Anfragen**,
-als CSV auch zum Weiterverarbeiten.
+Wollt ihr wissen, wer euer Material nutzt, wählt in Schritt 7, wo gefragt wird, und tragt die Fragen ein – eine je
+Zeile, Antwortmöglichkeiten mit `|` getrennt, z. B. `Organisation | Presse | Behörde | Verein | Sonstige`:
+
+- **Im Anfrageformular – Pflicht:** Die Fragen stehen unter der E-Mail-Adresse und müssen beantwortet werden, erst
+  dann geht der Link raus. Wer den Link direkt von euch bekommt (ohne Anfrage), wird freiwillig vor den Dateien gefragt.
+- **Vor den Dateien – freiwillig:** einmal je Sitzung, mit „Überspringen“.
+
+Die Angaben werden ohne E-Mail-Adresse gespeichert und bleiben nach der Anonymisierung erhalten. Die Auswertung steht
+unter **Dateien teilen → Statistik und Anfragen**, als CSV und als PDF-Bericht (mit pdfout).
+
+### Online und offline
+
+Neue Freigaben starten **offline**: Besucher sehen auf der Seite nichts, Links funktionieren noch nicht. Angemeldet seht
+ihr auf der Seite eine Vorschau mit Hinweis. Passt alles, in **Dateien teilen → Freigaben** auf **Online schalten**
+klicken (oder im Formular, Schritt 3). Mit **Offline nehmen** pausiert ihr eine Freigabe, ohne sie zu löschen.
+
+### Download-Kontingent je Datei
+
+Soll eine Datei insgesamt nur begrenzt oft geladen werden, legt ihr das **an der Datei** fest: in mediaplace Datei
+öffnen → **Download-Kontingent**, Zahl eintragen, **Speichern**. Es gilt für alle Freigaben zusammen, auch Dateien in
+ZIPs zählen mit. Ist es ausgeschöpft, wird die Datei nicht mehr angeboten. Alle Kontingente mit Stand stehen unter
+**Dateien teilen → Download-Kontingente** (ändern, Zähler zurücksetzen, entfernen). Mit der Quelle *Komplette
+Kategorie* braucht ihr danach nur noch Dateien in den Ordner zu legen – Freigabe und Kontingente gelten automatisch.
 
 ### Ordner schützen
 
@@ -134,7 +153,7 @@ Achtung: Bilder aus einem geschützten Ordner erscheinen auf der Website nicht m
 
 ### Geschützt oder frei? In mediaplace sichtbar
 
-- Ein **Schloss** am Kategorienamen und an Dateien heißt: nur für bestimmte Rollen (Tooltip zeigt welche).
+- Ein **Schloss** statt des Ordnersymbols (bei Ordnern mit Unterordnern hinter dem Namen) und an Dateien heißt: nur für bestimmte Rollen (Tooltip zeigt welche).
 - Ein **Teilen-Symbol** heißt: Die Datei steckt in einer aktiven Freigabe.
 - Im Detailfenster steht unter **Zugriff**, für wen die Datei freigegeben ist und von welcher Kategorie der Schutz kommt.
 
@@ -235,7 +254,9 @@ Exportoptionen:
 
 - CSV für Downloads
 - CSV für Anfragen
-- PDF (wenn PDFOut installiert ist)
+- CSV der Statistik-Angaben (eine Zeile je Besucher, eine Spalte je Frage)
+- PDF-Bericht (wenn pdfout installiert ist): Kennzahlen, Statistik-Angaben mit Anteilen, Downloads nach Angaben,
+  Dateien mit Kontingent, Verlauf nach Monaten – ohne E-Mail-Adressen, zum Weitergeben
 
 Praxis-Tipp:
 

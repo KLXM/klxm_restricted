@@ -8,7 +8,8 @@ if ($currentArticleId <= 0) {
 }
 
 $shareRows = rex_sql::factory()->getArray(
-	'SELECT id, title, article_id, share_mode FROM ' . rex::getTable('klxm_restricted_file_share') . ' WHERE status = 1 ORDER BY id DESC'
+	// auch Offline-Freigaben: Seite vorbereiten, dann online schalten (Schnell-Links haben keine Seite)
+	'SELECT id, title, article_id, share_mode, status FROM ' . rex::getTable('klxm_restricted_file_share') . " WHERE share_mode <> 'quick' OR share_mode IS NULL ORDER BY status DESC, id DESC"
 );
 
 $options = '<option value="0">Automatisch (neueste Freigabe der aktuellen Seite)</option>';
@@ -31,14 +32,15 @@ foreach ($shareRows as $row) {
 	}
 
 	$selected = $id === $selectedShareId ? ' selected' : '';
-	$options .= '<option value="' . $id . '"' . $selected . '>' . htmlspecialchars($title . ' (' . $meta . ')') . '</option>';
+	$state = (int) ($row['status'] ?? 0) === 1 ? '' : ' – offline';
+	$options .= '<option value="' . $id . '"' . $selected . '>' . htmlspecialchars($title . $state . ' (' . $meta . ')') . '</option>';
 }
 
 echo '<p>Dieses Modul zeigt die KLXM-Dateifreigabe inklusive Einzel- und ZIP-Downloads an.</p>';
 echo '<div class="form-group">';
 echo '<label for="rex-value-1">Freigabe</label>';
 echo '<select class="form-control" id="rex-value-1" name="REX_INPUT_VALUE[1]">' . $options . '</select>';
-echo '<p class="help-block">Bei "Automatisch" wird wie bisher die neueste aktive Artikel-Freigabe verwendet.</p>';
+echo '<p class="help-block">Bei "Automatisch" wird wie bisher die neueste aktive Artikel-Freigabe verwendet. Offline-Freigaben sehen Besucher nicht – angemeldet erscheint auf der Seite eine Vorschau.</p>';
 echo '</div>';
 
 if ($selectedShareId === 0 && $currentArticleId > 0) {

@@ -71,6 +71,13 @@ foreach ($shareOptions as $shareOption) {
 
 $selectedShareTitle = $shareIdFilter > 0 ? (string) ($shareTitleById[$shareIdFilter] ?? '') : '';
 $hasPdfOut = rex_addon::get('pdfout')->isAvailable() && class_exists(\FriendsOfRedaxo\PdfOut\PdfOut::class);
+$exportPdfUrl = rex_url::backendController(array_merge([
+    'page' => 'klxm_restricted/shares/stats',
+    'func' => 'export_pdf',
+    'share_id' => $shareIdFilter,
+    'from_date' => $fromDate,
+    'to_date' => $toDate,
+], $csrf->getUrlParams()));
 
 $fromSql = null;
 if ($fromDate !== '') {
@@ -297,106 +304,15 @@ if ($func === 'export_pdf' && $hasPdfOut) {
     $shareLabel = $shareIdFilter > 0 ? ('#' . $shareIdFilter . ' ' . ($selectedShareTitle !== '' ? $selectedShareTitle : 'Ohne Titel')) : 'Alle Freigaben';
     $periodLabel = ($fromDate !== '' ? $fromDate : 'Anfang') . ' bis ' . ($toDate !== '' ? $toDate : 'Heute');
 
-    ob_start();
-    ?>
-<!doctype html>
-<html lang="de">
-<head>
-    <meta charset="utf-8">
-    <title>Freigabe-Report</title>
-    <style>
-        body { font-family: DejaVu Sans, Arial, sans-serif; color: #102033; margin: 24px; }
-        .header { border-bottom: 3px solid #2a7de1; padding-bottom: 10px; margin-bottom: 16px; }
-        .title { font-size: 24px; font-weight: 700; margin: 0 0 6px; }
-        .meta { color: #4f6378; font-size: 12px; }
-        .cards { margin: 16px 0 20px; }
-        .card { width: 31%; display: inline-block; margin-right: 2%; vertical-align: top; background: #f3f8ff; border: 1px solid #d4e4fb; border-radius: 6px; padding: 10px; box-sizing: border-box; }
-        .card:last-child { margin-right: 0; }
-        .card-label { font-size: 11px; color: #4f6378; text-transform: uppercase; }
-        .card-value { font-size: 24px; font-weight: 700; color: #1f5ea8; margin-top: 2px; }
-        h2 { font-size: 16px; margin: 18px 0 8px; color: #1f5ea8; }
-        table { width: 100%; border-collapse: collapse; margin-bottom: 14px; }
-        th { background: #1f5ea8; color: #ffffff; font-size: 11px; text-align: left; padding: 7px; }
-        td { font-size: 11px; padding: 6px 7px; border-bottom: 1px solid #dfe8f5; }
-        tr:nth-child(even) td { background: #f8fbff; }
-        .footer { margin-top: 18px; font-size: 10px; color: #6f8094; border-top: 1px solid #dfe8f5; padding-top: 8px; }
-    </style>
-</head>
-<body>
-    <div class="header">
-        <p class="title">KLXM Restricted: Freigabe-Report</p>
-        <div class="meta">
-            <strong>Freigabe:</strong> <?= htmlspecialchars($shareLabel) ?> |
-            <strong>Zeitraum:</strong> <?= htmlspecialchars($periodLabel) ?> |
-            <strong>Erstellt:</strong> <?= date('d.m.Y H:i:s') ?>
-        </div>
-    </div>
-
-    <div class="cards">
-        <div class="card"><div class="card-label">Anfragen</div><div class="card-value"><?= $totalRequests ?></div></div>
-        <div class="card"><div class="card-label">Eindeutige E-Mails</div><div class="card-value"><?= $uniqueEmails ?></div></div>
-        <div class="card"><div class="card-label">Mails gesendet</div><div class="card-value"><?= $sentMails ?></div></div>
-    </div>
-
-    <h2>Top-Freigaben</h2>
-    <table>
-        <thead><tr><th>Share</th><th>Datei-Downloads</th><th>Unterschiedliche Dateien</th><th>Letzter Download</th></tr></thead>
-        <tbody>
-        <?php foreach ($pdfTopShares as $entry): ?>
-            <tr>
-                <td>#<?= (int) ($entry['share_id'] ?? 0) ?> <?= htmlspecialchars((string) ($entry['share_title'] ?? '')) ?></td>
-                <td><?= (int) ($entry['file_downloads'] ?? 0) ?></td>
-                <td><?= (int) ($entry['unique_files'] ?? 0) ?></td>
-                <td><?= htmlspecialchars((string) ($entry['last_download'] ?? '')) ?></td>
-            </tr>
-        <?php endforeach; ?>
-        </tbody>
-    </table>
-
-    <h2>Top-Dateien</h2>
-    <table>
-        <thead><tr><th>Share</th><th>Datei</th><th>Downloads</th><th>Letzter Download</th></tr></thead>
-        <tbody>
-        <?php foreach ($pdfTopFiles as $entry): ?>
-            <tr>
-                <td>#<?= (int) ($entry['share_id'] ?? 0) ?> <?= htmlspecialchars((string) ($entry['share_title'] ?? '')) ?></td>
-                <td>
-                    <?php $pdfMediaTitle = trim((string) ($entry['media_title'] ?? '')); ?>
-                    <?php if ($pdfMediaTitle !== ''): ?>
-                        <strong><?= htmlspecialchars($pdfMediaTitle) ?></strong><br>
-                    <?php endif; ?>
-                    <?= htmlspecialchars((string) ($entry['filename'] ?? '')) ?>
-                </td>
-                <td><?= (int) ($entry['downloads'] ?? 0) ?></td>
-                <td><?= htmlspecialchars((string) ($entry['last_download'] ?? '')) ?></td>
-            </tr>
-        <?php endforeach; ?>
-        </tbody>
-    </table>
-
-    <h2>Letzte Anfragen</h2>
-    <table>
-        <thead><tr><th>ID</th><th>Share</th><th>E-Mail</th><th>Gültig bis</th><th>Mail</th><th>Erfasst am</th></tr></thead>
-        <tbody>
-        <?php foreach ($pdfRows as $index => $entry): ?>
-            <?php if ($index >= 30) { break; } ?>
-            <tr>
-                <td><?= (int) ($entry['id'] ?? 0) ?></td>
-                <td>#<?= (int) ($entry['share_id'] ?? 0) ?> <?= htmlspecialchars((string) ($entry['share_title'] ?? '')) ?></td>
-                <td><?= htmlspecialchars((string) ($entry['request_email'] ?? '')) ?></td>
-                <td><?= htmlspecialchars((string) ($entry['valid_until'] ?? '')) ?></td>
-                <td><?= (int) ($entry['mail_sent'] ?? 0) === 1 ? 'gesendet' : 'offen' ?></td>
-                <td><?= htmlspecialchars((string) ($entry['createdate'] ?? '')) ?></td>
-            </tr>
-        <?php endforeach; ?>
-        </tbody>
-    </table>
-
-    <div class="footer">KLXM Restricted · REDAXO · PDFOut-Export</div>
-</body>
-</html>
-<?php
-    $pdfHtml = (string) ob_get_clean();
+    // Bericht ohne E-Mail-Adressen: Kennzahlen, Statistik-Angaben, Downloads nach Angaben, Dateien, Verlauf
+    $pdfHtml = Media\ShareStatistics::pdfHtml(
+        $shareIdFilter,
+        'Freigabe-Bericht: ' . ($selectedShareTitle !== '' ? $selectedShareTitle : 'Freigabe #' . $shareIdFilter),
+        $periodLabel,
+        ['requests' => $totalRequests, 'mails' => $sentMails],
+        $fromDate,
+        $toDate,
+    );
 
     $pdfName = 'freigabe_report_' . ($shareIdFilter > 0 ? ('share_' . $shareIdFilter . '_') : 'alle_') . date('Y-m-d_H-i-s');
     $pdf = new \FriendsOfRedaxo\PdfOut\PdfOut();
@@ -448,7 +364,11 @@ if ($shareIdFilter > 0) {
         'from_date' => $fromDate,
         'to_date' => $toDate,
     ], $csrf->getUrlParams()));
-    echo '<p><a class="btn btn-default" href="' . $surveyCsvUrl . '"><i class="rex-icon fa-download" aria-hidden="true"></i> CSV Statistik-Angaben</a></p>';
+    echo '<p><a class="btn btn-default" href="' . $surveyCsvUrl . '"><i class="rex-icon fa-download" aria-hidden="true"></i> CSV Statistik-Angaben</a> ';
+    if ($hasPdfOut) {
+        echo '<a class="btn btn-primary" href="' . $exportPdfUrl . '"><i class="rex-icon fa-file-pdf-o" aria-hidden="true"></i> PDF-Bericht</a>';
+    }
+    echo '</p>';
 }
 
 if (!$hasEcharts && $shareIdFilter <= 0) {
@@ -663,13 +583,6 @@ $exportRequestsUrl = rex_url::backendController(array_merge([
     'to_date' => $toDate,
 ], $csrf->getUrlParams()));
 
-$exportPdfUrl = rex_url::backendController(array_merge([
-    'page' => 'klxm_restricted/shares/stats',
-    'func' => 'export_pdf',
-    'share_id' => $shareIdFilter,
-    'from_date' => $fromDate,
-    'to_date' => $toDate,
-], $csrf->getUrlParams()));
 
 echo '<div class="row">';
 echo '<div class="col-sm-4"><div class="alert alert-info"><strong>Gesamt Anfragen:</strong> ' . $total . '</div></div>';

@@ -188,7 +188,9 @@ $defaultFormData = [
     'legal_privacy' => '',
     'legal_terms' => '',
     'legal_terms_required' => false,
-    'survey_enabled' => false,
+    'survey_enabled' => 0,
+    // neue Freigaben starten offline: erst einrichten und prüfen, dann online schalten
+    'online' => false,
     'survey_intro' => '',
     'survey_questions' => '',
 ];
@@ -217,6 +219,7 @@ if ($func === 'new_share') {
 
 if (is_array($editShare)) {
     $defaultFormData['title'] = (string) ($editShare['title'] ?? '');
+    $defaultFormData['online'] = (int) ($editShare['status'] ?? 0) === 1;
     $defaultFormData['description'] = (string) ($editShare['description'] ?? '');
     $defaultFormData['expires_at'] = (string) ($editShare['expires_at'] ?? '');
     $defaultFormData['max_downloads'] = (string) ((int) ($editShare['max_downloads'] ?? 0));
@@ -251,7 +254,7 @@ if (is_array($editShare)) {
     $defaultFormData['legal_privacy'] = (string) ($editShare['legal_privacy'] ?? '');
     $defaultFormData['legal_terms'] = (string) ($editShare['legal_terms'] ?? '');
     $defaultFormData['legal_terms_required'] = (int) ($editShare['legal_terms_required'] ?? 0) === 1;
-    $defaultFormData['survey_enabled'] = (int) ($editShare['survey_enabled'] ?? 0) === 1;
+    $defaultFormData['survey_enabled'] = (int) ($editShare['survey_enabled'] ?? 0);
     $defaultFormData['survey_intro'] = (string) ($editShare['survey_intro'] ?? '');
     $defaultFormData['survey_questions'] = (string) ($editShare['survey_questions'] ?? '');
 
@@ -285,6 +288,22 @@ if (is_array($editShare)) {
     }
 }
 
+if ($func === 'toggle_status') {
+    if (!$csrf->isValid()) {
+        echo rex_view::error('Aktion abgelehnt (ungueltiger CSRF-Token).');
+    } else {
+        $toggleShare = BoardShareService::getShareById(rex_request('share_id', 'int', 0));
+        if ($toggleShare !== null) {
+            $online = (int) ($toggleShare['status'] ?? 0) !== 1;
+            BoardShareService::setStatus((int) $toggleShare['id'], $online);
+            $toggleTitle = trim((string) ($toggleShare['title'] ?? '')) !== '' ? (string) $toggleShare['title'] : 'Freigabe #' . (int) $toggleShare['id'];
+            echo $online
+                ? rex_view::success('„' . rex_escape($toggleTitle) . '“ ist jetzt online – auf der Website sichtbar.')
+                : rex_view::success('„' . rex_escape($toggleTitle) . '“ ist jetzt offline – Besucher sehen nichts mehr, Links funktionieren nicht.');
+        }
+    }
+}
+
 if ($func === 'delete_share') {
     if (!$csrf->isValid()) {
         echo rex_view::error('Aktion abgelehnt (ungueltiger CSRF-Token).');
@@ -298,6 +317,7 @@ if ($func === 'delete_share') {
 }
 
 $createdShareUrl = '';
+$createdShareOnline = true;
 if (rex_request('create_file_share', 'int', 0) === 1) {
     if (!$csrf->isValid()) {
         echo rex_view::error('Aktion abgelehnt (ungueltiger CSRF-Token).');
@@ -310,6 +330,7 @@ if (rex_request('create_file_share', 'int', 0) === 1) {
         $manualFiles = rex_request('manual_files', 'array', []);
         $manualGroups = rex_request('manual_groups', 'array', []);
         $title = trim(rex_request('share_title', 'string', ''));
+        $shareOnline = rex_request('share_online', 'int', 0) === 1;
         $description = trim(rex_request('share_description', 'string', ''));
         $password = rex_request('share_password', 'string', '');
         $clearPassword = rex_request('clear_password', 'int', 0) === 1;
@@ -332,7 +353,7 @@ if (rex_request('create_file_share', 'int', 0) === 1) {
         $categorizedGroupManualFiles = rex_request('categorized_group_manual_files', 'array', []);
         $categorizedGroupManualMedialists = rex_request('categorized_group_manual_medialist', 'array', []);
         // Rechtliches: Adresse hat Vorrang vor der gewählten Seite
-        $surveyEnabled = rex_request('survey_enabled', 'int', 0) === 1;
+        $surveyEnabled = rex_request('survey_enabled', 'int', 0);
         $surveyIntro = rex_request('survey_intro', 'string', '');
         $surveyQuestions = rex_request('survey_questions', 'string', '');
         $legal = ['terms_required' => rex_request('legal_terms_required', 'int', 0) === 1];
@@ -574,6 +595,7 @@ if (rex_request('create_file_share', 'int', 0) === 1) {
                     $defaultFormData['file_download_limit_rows'] = [];
                     BoardShareService::saveLegal($editShareIdPost, $legal);
                     BoardShareService::saveSurvey($editShareIdPost, $surveyEnabled, $surveyIntro, $surveyQuestions);
+                    BoardShareService::setStatus($editShareIdPost, $shareOnline);
                     $defaultFormData['allow_zip'] = true;
                     $defaultFormData['request_enabled'] = true;
                     $defaultFormData['request_valid_days'] = (string) $defaultRequestValidDays;
@@ -608,6 +630,8 @@ if (rex_request('create_file_share', 'int', 0) === 1) {
                     $newShareId = BoardShareService::idForToken($token);
                     BoardShareService::saveLegal($newShareId, $legal);
                     BoardShareService::saveSurvey($newShareId, $surveyEnabled, $surveyIntro, $surveyQuestions);
+                    BoardShareService::setStatus($newShareId, $shareOnline);
+                    $createdShareOnline = $shareOnline;
                     $relativeUrl = BoardShareService::buildPublicShareUrl($shareMode, $shareMode === 'article' ? $articleId : 0, $token);
                     $createdShareUrl = rtrim((string) rex::getServer(), '/') . $relativeUrl;
                 }
@@ -884,6 +908,10 @@ if ($selectedCategoryId <= 0) {
     $closeSection();
 
     $openSection(3, 'Ausgabe auf der Website', 'Seite mit dem Modul „KLXM Restricted – Dateiablage“, auf der die Dateien erscheinen. Text drumherum pflegt ihr wie gewohnt auf der Seite.', 'fa-globe');
+    echo '<div class="klxm-share-online' . ((bool) $defaultFormData['online'] ? ' is-online' : '') . '">'
+        . '<label><input type="checkbox" name="share_online" value="1"' . ((bool) $defaultFormData['online'] ? ' checked' : '') . '> <strong>Online – auf der Website sichtbar</strong></label>'
+        . '<p class="help-block">Offline sehen Besucher auf der Seite nichts – kein Anfrageformular, keine Dateien –, und Links aus E-Mails funktionieren nicht. Angemeldet seht ihr auf der Seite eine Vorschau. Neue Freigaben starten offline: erst einrichten und prüfen, dann online schalten.</p>'
+        . '</div>';
 
     echo '<div class="row">';
     echo '<div class="col-md-6">';
@@ -939,7 +967,8 @@ if ($selectedCategoryId <= 0) {
     echo '<div class="panel panel-default">';
     echo '<div class="panel-heading"><strong>Kontingent je Datei</strong></div>';
     echo '<div class="panel-body">';
-    echo '<p class="help-block">Zeilenweise via Mediapool-Picker wählen und Anzahl setzen. Ist das Kontingent erreicht, wird die Datei im Frontend nicht mehr zum Download angeboten.</p>';
+    echo '<p class="help-block">Nur für <strong>diese</strong> Freigabe: zeilenweise via Mediapool-Picker wählen und Anzahl setzen. Ist das Kontingent erreicht, wird die Datei im Frontend nicht mehr zum Download angeboten.</p>';
+    echo '<p class="help-block"><i class="rex-icon fa-info-circle"></i> Soll eine Datei <strong>insgesamt</strong> nur begrenzt oft geladen werden (über alle Freigaben, auch in ZIPs), das Kontingent an der Datei festlegen: in mediaplace im Detailfenster oder unter <a href="' . rex_url::backendPage('klxm_restricted/shares/quotas') . '">Download-Kontingente</a>. Es gilt dann automatisch in jeder Freigabe; meist braucht ihr hier nichts einzutragen.</p>';
 
     $limitRows = is_array($defaultFormData['file_download_limit_rows']) ? $defaultFormData['file_download_limit_rows'] : [];
 
@@ -1075,13 +1104,24 @@ if ($selectedCategoryId <= 0) {
 
     $closeSection();
 
-    $openSection(7, 'Statistik-Angaben', 'Optional. Vor den Dateien ein kurzer, freiwilliger Fragebogen – „Überspringen“ ist immer möglich, gefragt wird einmal je Sitzung. Downloads werden mit den Angaben verknüpft und unter Medienstatistik ausgewertet.', 'fa-bar-chart');
-    echo '<div class="checkbox"><label><input type="checkbox" name="survey_enabled" value="1"' . ((bool) $defaultFormData['survey_enabled'] ? ' checked' : '') . '> Statistik-Angaben abfragen</label></div>';
-    echo '<div class="form-group"><label for="survey_intro">Einleitung</label>';
+    $openSection(7, 'Statistik-Angaben', 'Optional. Ein paar Fragen, z. B. nach Institution oder Anlass. Downloads werden mit den Angaben verknüpft und unter „Statistik und Anfragen“ ausgewertet – ohne E-Mail-Adresse, auch nach der Anonymisierung.', 'fa-bar-chart');
+    $surveyMode = (int) $defaultFormData['survey_enabled'];
+    $surveyModes = [
+        0 => ['Nicht fragen', ''],
+        2 => ['Im Anfrageformular – Pflicht', 'Die Fragen stehen im Anfrageformular unter der E-Mail-Adresse und müssen beantwortet werden. Erst dann geht der Link raus. Nur mit Anfrageformular (Schritt 6). Wer den Link direkt von euch bekommt (ohne Anfrage), wird freiwillig vor den Dateien gefragt.'],
+        1 => ['Vor den Dateien – freiwillig', 'Ein kurzer Fragebogen, bevor die Dateien erscheinen. „Überspringen“ ist immer möglich, gefragt wird einmal je Sitzung.'],
+    ];
+    echo '<div class="form-group">';
+    foreach ($surveyModes as $modeValue => [$modeLabel, $modeHelp]) {
+        echo '<div class="radio"><label><input type="radio" name="survey_enabled" value="' . $modeValue . '"' . ($surveyMode === $modeValue ? ' checked' : '') . '> <strong>' . $modeLabel . '</strong>'
+            . ($modeHelp !== '' ? '<br><span class="text-muted">' . $modeHelp . '</span>' : '') . '</label></div>';
+    }
+    echo '</div>';
+    echo '<div class="form-group"><label for="survey_intro">Einleitung</label> <small class="text-muted">– steht über den Fragen</small>';
     echo '<textarea id="survey_intro" class="form-control" name="survey_intro" rows="2" placeholder="Zu statistischen Zwecken fragen wir freiwillig ein paar Angaben ab. Sie werden nur zusammengefasst ausgewertet.">' . htmlspecialchars((string) $defaultFormData['survey_intro']) . '</textarea></div>';
     echo '<div class="form-group"><label for="survey_questions">Fragen – eine je Zeile</label>';
     echo '<textarea id="survey_questions" class="form-control klxm-share-mono" name="survey_questions" rows="5" placeholder="Organisation | Presse | Behörde | Verein | Unternehmen | Privat&#10;Wofür nutzen Sie das Material?&#10;Region | Nord | Süd | West | Ost | Ausland">' . htmlspecialchars((string) $defaultFormData['survey_questions']) . '</textarea>';
-    echo '<p class="help-block">Nur die Frage = Freitext. Mit <code>|</code> getrennte Antworten = Auswahl (bis 5 als Optionen, mehr als Liste). Alle Fragen sind freiwillig. Das Land wird zusätzlich erfasst, wenn der Server es mitliefert (z. B. Cloudflare) – IP-Adressen werden nicht gespeichert.</p></div>';
+    echo '<p class="help-block">Nur die Frage = Freitext. Mit <code>|</code> getrennte Antworten = Auswahl (vor den Dateien bis 5 als Optionen, im Anfrageformular bis 8, mehr als Liste). Im Anfrageformular sind alle Fragen Pflicht, sonst freiwillig. „Sonstige“ einfach als letzte Antwort anhängen. Das Land wird zusätzlich erfasst, wenn der Server es mitliefert (z. B. Cloudflare) – IP-Adressen werden nicht gespeichert.</p></div>';
     $closeSection();
 
     echo '<div style="margin-top:15px;">';
@@ -1105,6 +1145,9 @@ if ($createdShareUrl !== '') {
     echo '<div class="input-group"><input id="klxm-created-link" class="form-control" type="text" readonly value="' . htmlspecialchars($createdShareUrl) . '" onfocus="this.select()">';
     echo '<span class="input-group-btn"><button type="button" class="btn btn-primary klxm-copy-share-link" data-link="' . htmlspecialchars($createdShareUrl) . '"><i class="rex-icon fa-clipboard" aria-hidden="true"></i> Link kopieren</button>';
     echo '<a class="btn btn-default" href="' . htmlspecialchars($createdShareUrl) . '" target="_blank" rel="noopener"><i class="rex-icon fa-external-link" aria-hidden="true"></i> Öffnen</a></span></div>';
+    if (!$createdShareOnline) {
+        echo '<p class="help-block"><i class="rex-icon fa-eye-slash" aria-hidden="true"></i> Die Freigabe ist noch <strong>offline</strong>: Besucher sehen auf der Seite nichts, der Link funktioniert noch nicht. Angemeldet seht ihr eine Vorschau. Wenn alles passt, in der Liste unten <strong>Online schalten</strong>.</p>';
+    }
     echo '</div></section>';
 }
 
@@ -1122,7 +1165,7 @@ if ($shares === []) {
     echo '<div class="table-responsive">';
     echo '<table class="table table-striped table-hover table-condensed">';
     echo '<thead><tr>';
-    echo '<th>ID</th><th>Freigabe</th><th>Gültigkeit</th><th>Downloads</th><th>Statistik</th><th>Link</th><th>Aktion</th>';
+    echo '<th>ID</th><th>Freigabe</th><th>Status</th><th>Gültigkeit</th><th>Downloads</th><th>Statistik</th><th>Link</th><th>Aktion</th>';
     echo '</tr></thead><tbody>';
     $statsModalsHtml = '';
 
@@ -1207,6 +1250,20 @@ if ($shares === []) {
                     . ' | ' . htmlspecialchars($articleLabel))
             . '</small>';
         echo '</td>';
+        $isOnline = (int) ($share['status'] ?? 0) === 1;
+        $toggleUrl = rex_url::backendController(array_merge([
+            'page' => 'klxm_restricted/shares/list',
+            'func' => 'toggle_status',
+            'share_id' => (int) $share['id'],
+        ], $csrf->getUrlParams()));
+        echo '<td style="white-space:nowrap">'
+            . ($isOnline
+                ? '<span class="label label-success"><i class="rex-icon fa-eye" aria-hidden="true"></i> online</span>'
+                : '<span class="label label-default"><i class="rex-icon fa-eye-slash" aria-hidden="true"></i> offline</span>')
+            . (BoardShareService::isExpired($share) ? ' <span class="label label-warning">abgelaufen</span>' : '')
+            . '<br><a class="btn btn-xs ' . ($isOnline ? 'btn-default' : 'btn-success') . '" style="margin-top:4px" href="' . $toggleUrl . '"'
+            . ($isOnline ? ' data-confirm="Offline nehmen? Besucher sehen dann nichts mehr, Links aus E-Mails funktionieren nicht mehr."' : '')
+            . '>' . ($isOnline ? 'Offline nehmen' : 'Online schalten') . '</a></td>';
         echo '<td>';
         echo '<small>';
         echo 'Ablauf: ' . htmlspecialchars((string) ($share['expires_at'] ?? '-')) . '<br>';

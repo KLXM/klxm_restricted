@@ -108,6 +108,16 @@ if (\KLXM\Restricted\Media\DirectAccessGuard::isEnabled()) {
     }
 }
 
+// Download-Kontingent je Datei: beim Umbenennen (mediaplace) mitnehmen, beim Löschen entfernen
+rex_extension::register('MEDIAPLACE_MEDIA_RENAMED', static function (rex_extension_point $ep) {
+    \KLXM\Restricted\Media\FileQuota::rename((string) $ep->getParam('old_filename'), (string) $ep->getParam('new_filename'));
+    return $ep->getSubject();
+});
+rex_extension::register('MEDIA_DELETED', static function (rex_extension_point $ep) {
+    \KLXM\Restricted\Media\FileQuota::set((string) $ep->getParam('filename'), 0);
+    return $ep->getSubject();
+});
+
 if (rex::isBackend() && rex::getUser()) {
     // mediaplace (ab 3.7): Freigabe aus der Auswahl erstellen, Freigaben im Detailfenster
     Integration\Mediaplace::register();

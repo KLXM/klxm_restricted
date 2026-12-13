@@ -6,6 +6,7 @@ namespace KLXM\Restricted\Integration;
 
 use KLXM\Restricted\Media\BoardShareService;
 use KLXM\Restricted\Media\CategoryProtection;
+use KLXM\Restricted\Media\FileQuota;
 use KLXM\Restricted\Media\SharePermission;
 use KLXM\Restricted\PermissionManager;
 use rex;
@@ -34,6 +35,9 @@ final class Mediaplace
 
         $addon = rex_addon::get('klxm_restricted');
         \rex_view::addCssFile($addon->getAssetsUrl('mediaplace.css') . '?v=' . $addon->getVersion());
+        if ($canShare) {
+            \rex_view::addJsFile($addon->getAssetsUrl('mediaplace-quota.js') . '?v=' . $addon->getVersion());
+        }
 
         if ($canProtect) {
             rex_extension::register('MEDIAPLACE_CATEGORY_ACTIONS', static function (rex_extension_point $ep): array {
@@ -187,6 +191,29 @@ final class Mediaplace
         ], $params), false);
     }
 
+    /**
+     * Download-Kontingent der Datei: gilt für alle Freigaben zusammen, Dateien in ZIPs zählen mit.
+     * Gespeichert wird per rex-api (assets/mediaplace-quota.js), unabhängig vom Speichern der Metadaten.
+     */
+    private static function quotaField(string $filename): string
+    {
+        $max = FileQuota::max($filename);
+        $id = 'klxm-quota-' . substr(md5($filename), 0, 8);
+        $api = rex_url::backendController(\rex_api_klxm_restricted_file_quota::getUrlParams(), false);
+
+        return '<div class="klxm-restricted-quota" data-api="' . rex_escape($api) . '" data-file="' . rex_escape($filename) . '">'
+            . '<label class="mp-edit-label" for="' . $id . '">Download-Kontingent</label>'
+            . '<p class="klxm-restricted-mp-meta klxm-restricted-quota-state">' . rex_escape(\rex_api_klxm_restricted_file_quota::stateText($filename)) . '</p>'
+            . '<div class="klxm-restricted-quota-row">'
+            . '<input type="number" min="0" step="1" inputmode="numeric" id="' . $id . '" class="form-control klxm-restricted-quota-max" value="' . ($max > 0 ? $max : '') . '" placeholder="unbegrenzt" aria-describedby="' . $id . '-help">'
+            . '<button type="button" class="mp-video-tool" data-klxm-quota="set"><i class="fa-solid fa-check" aria-hidden="true"></i> Speichern</button>'
+            . '<button type="button" class="mp-video-tool" data-klxm-quota="reset"' . ($max > 0 ? '' : ' hidden') . ' title="Bisherige Downloads nicht mehr mitzählen"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i> Zähler zurücksetzen</button>'
+            . '</div>'
+            . '<p class="klxm-restricted-mp-meta" id="' . $id . '-help">Wie oft die Datei insgesamt geladen werden darf – über alle Freigaben, auch in ZIPs. Danach wird sie nicht mehr angeboten. Leer = unbegrenzt.</p>'
+            . '<p class="klxm-restricted-quota-msg" role="status" aria-live="polite"></p>'
+            . '</div>';
+    }
+
     /** Freigaben dieser Datei mit Downloads, dazu „Freigabe erstellen“ */
     private static function detailTools(string $filename): string
     {
@@ -237,6 +264,7 @@ final class Mediaplace
         if ($reason !== null) {
             return $html . '<p class="klxm-restricted-mp-empty">Teilen nicht möglich – kein Zugriff auf diese Medienkategorie.</p></div>';
         }
+        $html .= self::quotaField($filename);
         $html .= '<div class="mp-video-tools">'
             . '<a class="mp-video-tool" href="' . rex_escape($quickUrl) . '" target="_blank" rel="noopener" title="Link, optional mit Passwort – ohne Ausgabeseite"><i class="fa-solid fa-link" aria-hidden="true"></i> Schnell teilen</a>'
             . '<a class="mp-video-tool" href="' . rex_escape(self::newShareUrl(['files' => $filename])) . '" target="_blank" rel="noopener" title="Freigabe mit Ausgabeseite, Anfrageformular und allen Optionen"><i class="fa-solid fa-share-nodes" aria-hidden="true"></i> Freigabe</a>'
