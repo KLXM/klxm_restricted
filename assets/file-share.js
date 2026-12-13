@@ -328,6 +328,82 @@
         }
     }
 
+    // Fragen-Baukasten (Statistik-Angaben): Karten hinzufügen, löschen, verschieben, Art umschalten
+    function renumberSurvey() {
+        var cards = document.querySelectorAll('#klxm-survey-builder .klxm-survey-card');
+        cards.forEach(function (card, i) {
+            var no = card.querySelector('.klxm-survey-no');
+            if (no) {
+                no.textContent = String(i + 1);
+            }
+            var up = card.querySelector('.klxm-survey-up');
+            var down = card.querySelector('.klxm-survey-down');
+            if (up) { up.disabled = i === 0; }
+            if (down) { down.disabled = i === cards.length - 1; }
+        });
+    }
+
+    function bindSurveyBuilder() {
+        renumberSurvey();
+        if (window.__klxmSurveyBuilderBound) {
+            return;
+        }
+        window.__klxmSurveyBuilderBound = true;
+        var counter = 1000;
+
+        document.addEventListener('click', function (event) {
+            var builder = document.getElementById('klxm-survey-builder');
+            if (!builder) {
+                return;
+            }
+            if (event.target.closest('#klxm-survey-add')) {
+                var tpl = document.getElementById('klxm-survey-template');
+                if (!tpl) {
+                    return;
+                }
+                counter += 1;
+                var wrap = document.createElement('div');
+                wrap.innerHTML = tpl.innerHTML.replace(/__INDEX__/g, 'n' + counter);
+                var card = wrap.firstElementChild;
+                builder.appendChild(card);
+                renumberSurvey();
+                var input = card.querySelector('input[type=text]');
+                if (input) { input.focus(); }
+                return;
+            }
+            var card = event.target.closest('.klxm-survey-card');
+            if (!card || !builder.contains(card)) {
+                return;
+            }
+            if (event.target.closest('.klxm-survey-up') && card.previousElementSibling) {
+                builder.insertBefore(card, card.previousElementSibling);
+                renumberSurvey();
+            } else if (event.target.closest('.klxm-survey-down') && card.nextElementSibling) {
+                builder.insertBefore(card.nextElementSibling, card);
+                renumberSurvey();
+            } else if (event.target.closest('.klxm-survey-remove')) {
+                var label = (card.querySelector('input[type=text]') || {}).value || '';
+                if (label.trim() !== '' && !window.confirm('Frage „' + label.trim() + '“ löschen?')) {
+                    return;
+                }
+                card.remove();
+                renumberSurvey();
+            }
+        });
+
+        document.addEventListener('change', function (event) {
+            var radio = event.target.closest('.klxm-survey-type input[type=radio]');
+            if (!radio) {
+                return;
+            }
+            var card = radio.closest('.klxm-survey-card');
+            var options = card ? card.querySelector('.klxm-survey-options') : null;
+            if (options) {
+                options.hidden = radio.value !== 'choice';
+            }
+        });
+    }
+
     function bindStatsDetailLinks() {
         if (window.__klxmStatsDetailLinksBound) {
             return;
@@ -380,6 +456,7 @@
         bindFileLimitBuilder();
         bindCategorizedRepeater();
         bindStatsDetailLinks();
+        bindSurveyBuilder();
         initSelectpickers(document);
     }
 

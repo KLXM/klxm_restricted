@@ -356,6 +356,32 @@ if (rex_request('create_file_share', 'int', 0) === 1) {
         $surveyEnabled = rex_request('survey_enabled', 'int', 0);
         $surveyIntro = rex_request('survey_intro', 'string', '');
         $surveyQuestions = rex_request('survey_questions', 'string', '');
+        // Fragen-Baukasten: je Frage Text, Art und Antworten (eine je Zeile) – gespeichert wie bisher als „Frage | A | B“
+        $surveyBuilder = rex_request('survey_q', 'array', []);
+        if (rex_request('survey_builder', 'int', 0) === 1) {
+            $surveyLines = [];
+            foreach ($surveyBuilder as $surveyRow) {
+                if (!is_array($surveyRow)) {
+                    continue;
+                }
+                $clean = static fn (string $v): string => trim(str_replace(['|', "\r", "\n"], ['/', ' ', ' '], $v));
+                $questionLabel = $clean((string) ($surveyRow['label'] ?? ''));
+                if ($questionLabel === '') {
+                    continue;
+                }
+                $answers = [];
+                if (($surveyRow['type'] ?? 'choice') === 'choice') {
+                    foreach (preg_split('~\R~', (string) ($surveyRow['options'] ?? '')) ?: [] as $answer) {
+                        $answer = $clean($answer);
+                        if ($answer !== '') {
+                            $answers[] = $answer;
+                        }
+                    }
+                }
+                $surveyLines[] = implode(' | ', array_merge([$questionLabel], $answers));
+            }
+            $surveyQuestions = implode("\n", $surveyLines);
+        }
         $legal = ['terms_required' => rex_request('legal_terms_required', 'int', 0) === 1];
         foreach (['imprint', 'privacy', 'terms'] as $legalKey) {
             $legalUrl = trim(rex_request('legal_' . $legalKey . '_url', 'string', ''));
@@ -769,8 +795,8 @@ $closeSection();
 
 if ($selectedCategoryId <= 0) {
     echo rex_view::info('Bitte zuerst eine Medienpool-Kategorie waehlen.');
-} elseif ($mediaRows === [] && $sourceMode !== 'categorized') {
-    echo rex_view::info('In dieser Kategorie sind keine Medien vorhanden.');
+} elseif ($mediaRows === [] && $sourceMode === 'manual') {
+    echo rex_view::info('In dieser Kategorie sind noch keine Dateien zum Auswählen. Dateien in den Ordner legen oder oben „Ganze Kategorie“ wählen.');
 } else {
     $isEditMode = $editShareId > 0 && is_array($editShare);
     $expiresInputValue = '';
@@ -903,7 +929,7 @@ if ($selectedCategoryId <= 0) {
         echo '</template>';
     } else {
         $categoryName = ($selectedCategory = rex_media_category::get($selectedCategoryId)) ? $selectedCategory->getName() : '';
-        echo '<p class="klxm-share-summary"><i class="rex-icon fa-folder" aria-hidden="true"></i> Alle Dateien aus <strong>' . htmlspecialchars($categoryName) . '</strong> – derzeit ' . count($mediaRows) . ' Datei(en). Neue Dateien in der Kategorie erscheinen automatisch.</p>';
+        echo '<p class="klxm-share-summary"><i class="rex-icon fa-folder" aria-hidden="true"></i> Alle Dateien aus <strong>' . htmlspecialchars($categoryName) . '</strong> – ' . ($mediaRows === [] ? 'der Ordner ist noch leer' : 'derzeit ' . count($mediaRows) . ' Datei(en)') . '. Neue Dateien in der Kategorie erscheinen automatisch.</p>';
     }
     $closeSection();
 
@@ -1119,9 +1145,38 @@ if ($selectedCategoryId <= 0) {
     echo '</div>';
     echo '<div class="form-group"><label for="survey_intro">Einleitung</label> <small class="text-muted">– steht über den Fragen</small>';
     echo '<textarea id="survey_intro" class="form-control" name="survey_intro" rows="2" placeholder="Zu statistischen Zwecken fragen wir freiwillig ein paar Angaben ab. Sie werden nur zusammengefasst ausgewertet.">' . htmlspecialchars((string) $defaultFormData['survey_intro']) . '</textarea></div>';
-    echo '<div class="form-group"><label for="survey_questions">Fragen – eine je Zeile</label>';
-    echo '<textarea id="survey_questions" class="form-control klxm-share-mono" name="survey_questions" rows="5" placeholder="Organisation | Presse | Behörde | Verein | Unternehmen | Privat&#10;Wofür nutzen Sie das Material?&#10;Region | Nord | Süd | West | Ost | Ausland">' . htmlspecialchars((string) $defaultFormData['survey_questions']) . '</textarea>';
-    echo '<p class="help-block">Nur die Frage = Freitext. Mit <code>|</code> getrennte Antworten = Auswahl (vor den Dateien bis 5 als Optionen, im Anfrageformular bis 8, mehr als Liste). Im Anfrageformular sind alle Fragen Pflicht, sonst freiwillig. „Sonstige“ einfach als letzte Antwort anhängen. Das Land wird zusätzlich erfasst, wenn der Server es mitliefert (z. B. Cloudflare) – IP-Adressen werden nicht gespeichert.</p></div>';
+    // Fragen-Baukasten: eine Karte je Frage
+    $surveyCard = static function (string $index, string $label, array $options): string {
+        $isChoice = $label === '' || $options !== [];
+        $html = '<div class="panel panel-default klxm-survey-card" data-index="' . $index . '"><div class="panel-body">';
+        $html .= '<div class="klxm-survey-card-head"><span class="klxm-survey-no"></span>';
+        $html .= '<input class="form-control" type="text" name="survey_q[' . $index . '][label]" value="' . htmlspecialchars($label) . '" placeholder="Frage, z. B. In welcher Institution sind Sie tätig?" aria-label="Frage">';
+        $html .= '<div class="btn-group klxm-survey-tools">'
+            . '<button type="button" class="btn btn-default klxm-survey-up" title="Nach oben" aria-label="Frage nach oben"><i class="rex-icon fa-arrow-up"></i></button>'
+            . '<button type="button" class="btn btn-default klxm-survey-down" title="Nach unten" aria-label="Frage nach unten"><i class="rex-icon fa-arrow-down"></i></button>'
+            . '<button type="button" class="btn btn-default klxm-survey-remove" title="Frage löschen" aria-label="Frage löschen"><i class="rex-icon fa-trash-o"></i></button>'
+            . '</div></div>';
+        $html .= '<div class="klxm-survey-type">'
+            . '<label class="radio-inline"><input type="radio" name="survey_q[' . $index . '][type]" value="choice"' . ($isChoice ? ' checked' : '') . '> Antworten zur Auswahl (eine ankreuzen)</label>'
+            . '<label class="radio-inline"><input type="radio" name="survey_q[' . $index . '][type]" value="text"' . ($isChoice ? '' : ' checked') . '> Freie Antwort (Textfeld)</label>'
+            . '</div>';
+        $html .= '<div class="klxm-survey-options"' . ($isChoice ? '' : ' hidden') . '><label>Antworten – <span class="text-muted">eine je Zeile</span></label>'
+            . '<textarea class="form-control" name="survey_q[' . $index . '][options]" rows="' . max(4, min(14, count($options) + 1)) . '" placeholder="Schule&#10;Kita&#10;Verein&#10;Sonstige">' . htmlspecialchars(implode("\n", $options)) . '</textarea></div>';
+        $html .= '</div></div>';
+
+        return $html;
+    };
+    $surveyParsed = BoardShareService::surveyQuestions(['survey_questions' => (string) $defaultFormData['survey_questions']]);
+    echo '<input type="hidden" name="survey_builder" value="1">';
+    echo '<div class="form-group"><label>Fragen</label>';
+    echo '<div id="klxm-survey-builder">';
+    foreach ($surveyParsed === [] ? [['label' => '', 'options' => []]] : $surveyParsed as $surveyIndex => $surveyQuestion) {
+        echo $surveyCard((string) $surveyIndex, $surveyQuestion['label'], $surveyQuestion['options']);
+    }
+    echo '</div>';
+    echo '<template id="klxm-survey-template">' . $surveyCard('__INDEX__', '', []) . '</template>';
+    echo '<button type="button" class="btn btn-default" id="klxm-survey-add"><i class="rex-icon fa-plus"></i> Frage hinzufügen</button>';
+    echo '<p class="help-block">Im Anfrageformular müssen alle Fragen beantwortet werden, vor den Dateien sind sie freiwillig. Bei Auswahl kann nur eine Antwort gewählt werden; „Sonstige“ einfach als letzte Antwort eintragen. Bis 8 Antworten stehen untereinander, mehr erscheinen als Liste zum Aufklappen. Das Land wird zusätzlich erfasst, wenn der Server es mitliefert – IP-Adressen werden nicht gespeichert.</p></div>';
     $closeSection();
 
     echo '<div style="margin-top:15px;">';

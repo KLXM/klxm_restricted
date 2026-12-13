@@ -4,6 +4,14 @@ Alle nennenswerten Änderungen an diesem Addon werden in dieser Datei dokumentie
 
 ## [Unreleased]
 
+## [2.7.2] - 2026-12-13
+
+### Neu
+- **Fragen-Baukasten für die Statistik-Angaben:** Statt einer Textliste mit `|` gibt es je Frage einen Kasten mit Fragetext, Art (Auswahl oder freie Antwort) und den Antworten, eine je Zeile. Fragen hinzufügen, verschieben, löschen. Gespeichert wird im bisherigen Format, bestehende Freigaben bleiben unverändert.
+
+### Behoben
+- **Leerer Ordner:** Bei einer Freigabe „Ganze Kategorie“ mit noch leerem Ordner fehlten beim Anlegen und Bearbeiten die Schritte 2 bis 7. Jetzt erscheint das ganze Formular mit dem Hinweis „der Ordner ist noch leer“.
+
 ## [2.7.1] - 2026-12-13
 
 ### Geändert

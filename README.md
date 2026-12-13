@@ -209,16 +209,11 @@ Schritt 7 im Formular, zwei Wege:
 
 Downloads werden mit den Angaben verknüpft, so seht ihr auch, *wer* *was* lädt.
 
-Fragen pflegt ihr als Liste, eine je Zeile:
-
-```
-Organisation | Presse | Behörde | Verein | Unternehmen | Privat
-Wofür nutzen Sie das Material?
-Region | Nord | Süd | West | Ost | Ausland
-```
-
-Nur die Frage = Freitext; mit `|` getrennte Antworten = Auswahl, nur eine Antwort möglich (vor den Dateien bis fünf als
-Optionen, im Anfrageformular bis acht untereinander, mehr als Liste). „Sonstige“ einfach als letzte Antwort anhängen.
+Fragen legt ihr im Baukasten an: je Frage ein Kasten mit dem Fragetext und der Art – **Antworten zur Auswahl**
+(Antworten eine je Zeile, nur eine wählbar; vor den Dateien bis fünf als Optionen, im Anfrageformular bis acht
+untereinander, mehr als Liste) oder **Freie Antwort**. Fragen lassen sich hinzufügen, verschieben und löschen.
+„Sonstige“ einfach als letzte Antwort eintragen. Gespeichert wird wie bisher als `Frage | Antwort | Antwort`
+je Zeile (Spalte `survey_questions`), bestehende Freigaben bleiben unverändert.
 Eine Frage „Region“ ist die genaueste Herkunftsangabe – ohne Ortung.
 
 | Fragebogen auf der Website | Schritt 7 im Formular |
