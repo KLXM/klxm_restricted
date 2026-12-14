@@ -4,6 +4,11 @@ Alle nennenswerten Änderungen an diesem Addon werden in dieser Datei dokumentie
 
 ## [Unreleased]
 
+## [2.9.1] - 2026-12-14
+
+### Behoben
+- **Direktzugriff auf /media/ schützen: Media-Manager-Bilder lieferten 404.** Sobald das AddOn `media/.htaccess` mit `RewriteEngine On` schreibt, gelten die Regeln der Haupt-`.htaccess` für `/media/` nicht mehr – Adressen wie `/media/<typ>/<datei>` (YRewrite-Schema) fanden keine Datei. Der Block leitet diese Adressen jetzt selbst an den Media Manager weiter. Nach dem Update wird der Block beim nächsten Aufruf einmal neu geschrieben.
+
 ## [2.9.0] - 2026-12-13
 
 ### Neu

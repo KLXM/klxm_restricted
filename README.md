@@ -297,6 +297,8 @@ die Matrix griffe dort nicht. Zwei Wege:
   **Direktzugriff auf /media/ schützen** ein. Dann schreibt das AddOn eine Regel nur für die geschützten Dateien in
   `media/.htaccess` und hält die Liste aktuell (Rechte-Matrix, Upload, Verschieben, Umbenennen, Löschen). Alle anderen
   Dateien liefert der Webserver weiter direkt aus. Eigene Regeln in der Datei bleiben erhalten.
+  Weil Apache in einem Ordner mit eigener `RewriteEngine On` die Regeln der Haupt-`.htaccess` nicht mehr anwendet,
+  leitet der Block auch die Media-Manager-Adressen `/media/<typ>/<datei>` selbst an den Media Manager weiter.
 
 **nginx** liest keine `.htaccess`. Dort leitet ihr `/media/` über PHP, z. B.:
 

@@ -66,6 +66,8 @@ rex_sql_table::get(rex::getTable('klxm_restricted_file_quota'))
 // Media-Manager-Typ für den geschützten Direktzugriff, .htaccess-Block auf neuen Stand
 require_once __DIR__ . '/lib/Restricted/Media/DirectAccessGuard.php';
 \KLXM\Restricted\Media\DirectAccessGuard::ensureMediaType();
+// Block beim nächsten Aufruf neu schreiben (2.9.1: Regel für Media-Manager-URLs /media/<typ>/<datei>)
+rex_addon::get('klxm_restricted')->setConfig('htaccess_resync', true);
 
 rex_sql_table::get(rex::getTable('klxm_restricted_file_share_request'))
     ->ensureColumn(new rex_sql_column('anonymized_at', 'datetime', true))
