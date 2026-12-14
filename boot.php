@@ -106,6 +106,13 @@ if (\KLXM\Restricted\Media\DirectAccessGuard::isEnabled()) {
             return $ep->getSubject();
         }, rex_extension::LATE);
     }
+    // nach einem Update den Block einmal neu schreiben
+    if (rex_addon::get('klxm_restricted')->getConfig('htaccess_resync', false)) {
+        rex_extension::register('PACKAGES_INCLUDED', static function () {
+            rex_addon::get('klxm_restricted')->removeConfig('htaccess_resync');
+            \KLXM\Restricted\Media\DirectAccessGuard::sync();
+        });
+    }
 }
 
 // Download-Kontingent je Datei: beim Umbenennen (mediaplace) mitnehmen, beim Löschen entfernen

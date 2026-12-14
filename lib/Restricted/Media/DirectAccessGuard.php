@@ -76,6 +76,9 @@ final class DirectAccessGuard
             $pattern = implode('|', array_map(static fn (string $f): string => preg_quote($f, '~'), $chunk));
             $lines[] = 'RewriteRule ^(' . $pattern . ')$ ' . $target . ' [L,B,QSA]';
         }
+        // RewriteEngine On in diesem Ordner schaltet die Regeln der Haupt-.htaccess für /media/ ab –
+        // die Media-Manager-URLs /media/<typ>/<datei> deshalb hier selbst weiterleiten
+        $lines[] = 'RewriteRule ^([^/]+)/(.+)$ ' . $base . 'index.php?rex_media_type=$1&rex_media_file=$2 [L,B,QSA]';
         $lines[] = '</IfModule>';
         $lines[] = self::END;
 
