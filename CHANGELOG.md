@@ -4,6 +4,20 @@ Alle nennenswerten Änderungen an diesem Addon werden in dieser Datei dokumentie
 
 ## [Unreleased]
 
+## [2.9.2] - 2026-12-15
+
+### Behoben
+- **Eingeloggte Frontend-Nutzer bekamen bei jedem Seitenaufruf einen Fehler.** `SessionStore::touchCurrentSession()` mischte benannte und positionelle SQL-Parameter, PDO bricht dabei mit `HY093` ab.
+
+### Geändert
+- **Session nur bei Bedarf:**
+  - Bisher startete jede Frontend-Seite eine PHP-Session. Jeder Besucher bekam dadurch ein Cookie, Seiten ließen sich nicht zwischenspeichern, und parallele Aufrufe warteten auf die Session-Sperre.
+  - Jetzt wird eine Session nur fortgesetzt, wenn der Browser schon ein Session-Cookie mitbringt (z. B. nach Login, Formular mit CSRF-Token oder Freigabelink).
+  - Login, Passkey-Login und Impersonation starten die Session selbst.
+- **Aufräumen höchstens alle fünf Minuten:**
+  - Abgelaufene Sitzungen und Pastebin-Einträge wurden bei jedem Seitenaufruf mit vier schreibenden Abfragen bereinigt. Das geschieht jetzt höchstens alle fünf Minuten (Zeitstempel im AddOn-Cache).
+  - Für eingeloggte Nutzer werden abgelaufene Sitzungen weiterhin sofort entfernt, bevor die eigene geprüft wird.
+
 ## [2.9.1] - 2026-12-14
 
 ### Behoben

@@ -38,7 +38,8 @@ class SessionStore
 
         $sql = rex_sql::factory();
         $sql->setTable(rex::getTable('klxm_restricted_session'));
-        $sql->setWhere('session_id = ? AND user_id = ?', [$sessionId, $userId]);
+        // Benannte Parameter: setValue() bindet ebenfalls benannt, gemischt mit ? scheitert PDO (HY093)
+        $sql->setWhere('session_id = :session_id AND user_id = :user_id', [':session_id' => $sessionId, ':user_id' => $userId]);
         $sql->setValue('last_activity', rex_sql::datetime(time()));
         $sql->update();
     }
